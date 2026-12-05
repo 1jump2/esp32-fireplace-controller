@@ -1,18 +1,17 @@
 #include <Arduino.h>
 #include <WiFi.h>
-#include <PubSubClient.h>
 #include <cc1101.h>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <WebServer.h>
 #include <secrets.h>
-#include <mqtt.h>
 #include "profiles/profiles.h"
 #include "core/controller.h"
 #include "state/state.h"
 #include "diagnostics/diagnostics.h"
 #include "network/wifi/wifi.h"
+#include "network/mqtt/mqtt.h"
 #include "HardwareSerial.h"
 
 using namespace CC1101;
@@ -22,104 +21,7 @@ using namespace CC1101;
 Config config;
 Credentials credentials;
 
-// MQTT broker
-bool mqtt_enabled = false;
-const uint16_t MQTT_PORT   = 1883;
-const char* MQTT_CLIENT_ID = "esp32_fireplace_1";
-const unsigned int MQTT_MAX_RETRIES = 5;
-
-
-// -------------------- NETWORK OBJECTS --------------------
-
-WiFiClient espClient;
-PubSubClient mqttClient(espClient);
 WebServer server(80);
-
-// -------------------- HELPERS --------------------
-
-void publish_state(const char* state) {
-  Serial.print(F("[MQTT] Publishing state: "));
-  Serial.println(state);
-  mqttClient.publish(MQTT_STATE_TOPIC, state, true);  // retained
-}
-
-// HA MQTT Discovery payload for a single switch
-void publish_ha_discovery() {
-  Serial.println(F("[MQTT] Publishing Home Assistant discovery config..."));
-  mqttClient.publish(HA_DISCOVERY_TOPIC, discovery_payload, true);
-  mqttClient.publish(HA_DISCOVERY_LEFT_TOPIC , left_payload_discovery, true);
-  mqttClient.publish(HA_DISCOVERY_RIGHT_TOPIC , right_payload_discovery, true);
-  mqttClient.publish(HA_DISCOVERY_FLAME_EFFECT_TOPIC , flame_effect_payload_discovery, true);
-  mqttClient.publish(HA_DISCOVERY_PLUS_TOPIC , plus_payload_discovery, true);
-  mqttClient.publish(HA_DISCOVERY_MINUS_TOPIC , minus_payload_discovery, true);
-
-  if (Controller::supports(Command::Sound)) {
-    mqttClient.publish(HA_DISCOVERY_MINUS_TOPIC , sound_payload_discovery, true);
-  }
-
-  Serial.println(F("[MQTT] Published discovery event."));
-}
-
-void connect_mqtt() {
-  mqttClient.setServer(MQTT_HOST, MQTT_PORT);
-  int tries = 0;
-  while (!mqttClient.connected() && tries < MQTT_MAX_RETRIES) {
-    Serial.print(F("[MQTT] Connecting to broker... "));
-    bool ok;
-    if (strlen(MQTT_USER) > 0) {
-      ok = mqttClient.connect(MQTT_CLIENT_ID, MQTT_USER, MQTT_PASSWORD);
-    } else {
-      ok = mqttClient.connect(MQTT_CLIENT_ID);
-    }
-
-    if (ok) {
-      Serial.println(F("connected."));
-      // Subscribe to command topic
-      mqttClient.subscribe(MQTT_CMND_TOPIC);
-      Serial.print(F("[MQTT] Subscribed to ")); Serial.println(MQTT_CMND_TOPIC);
-
-      // Publish discovery config
-      publish_ha_discovery();
-
-      // Publish current state
-      publish_state(State::name(State::current().observed));
-    } else {
-      Serial.print(F("failed, rc="));
-      Serial.println(mqttClient.state());
-      delay(2000);
-      tries++;
-    }
-  }
-}
-
-void mqtt_callback(char* topic, byte* payload, unsigned int length) {
-  String topicStr(topic);
-  String msg;
-  msg.reserve(length);
-
-  for (unsigned int i = 0; i < length; i++) {
-    msg += static_cast<char>(payload[i]);
-  }
-  msg.trim();
-  msg.toUpperCase();
-
-  Serial.print(F("[MQTT] Message on "));
-  Serial.print(topicStr);
-  Serial.print(F(": '"));
-  Serial.print(msg);
-  Serial.println('\'');
-
-  if (topicStr == MQTT_CMND_TOPIC) {
-    Command command;
-    if (!parseCommand(msg.c_str(), command)) {
-      Serial.println(F("[MQTT] Unknown command"));
-      return;
-    }
-    const auto result = Controller::execute(command);
-    if (result.ok()) publish_state(State::name(State::current().observed));
-    else Serial.println(F("[MQTT] Command failed"));
-  }
-}
 
 // -------------------- WEB SERVER HANDLERS --------------------
 
@@ -193,7 +95,7 @@ void handleCommand(Command command) {
                 "application/json", "{\"error\":\"command_failed\"}");
     return;
   }
-  publish_state(State::name(State::current().observed));
+  Mqtt::publishState();
   server.send(200, "application/json",
               String("{\"result\":\"") + commandName(command) + "\",\"transmitted\":true}");
 }
@@ -249,13 +151,12 @@ void setup() {
   server.begin();
   Serial.println(F("[HTTP] Web server started on port 80."));
 
-  if (strlen(MQTT_HOST) > 0) {
-    mqtt_enabled = true;
+  if (!config.mqttHost.length() && strlen(MQTT_HOST)) {
+    config.mqttHost = MQTT_HOST;
+    credentials.mqttUsername = MQTT_USER;
+    credentials.mqttPassword = MQTT_PASSWORD;
   }
-
-  if (mqtt_enabled) {
-    mqttClient.setCallback(mqtt_callback);
-  }
+  Mqtt::begin(config, credentials);
   if (!Rf::begin(activeProfile().radio)) {
     Serial.println(F("[RF] Initialisation failed"));
   }
@@ -266,13 +167,7 @@ void setup() {
 void loop() {
   Wifi::tick();
 
-  if (Wifi::connected() && mqtt_enabled && !mqttClient.connected()) {
-    connect_mqtt();
-  }
-
-  if (Wifi::connected() && mqtt_enabled && mqttClient.connected()) {
-    mqttClient.loop();
-  }
+  Mqtt::tick();
 
   server.handleClient();
   // Local USB serial diagnostics; no RF transmission is triggered.
