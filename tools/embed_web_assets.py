@@ -3,12 +3,12 @@ from pathlib import Path
 
 Import("env")
 
-source = Path(env.subst("$PROJECT_DIR")) / "src" / "web" / "assets"
+source = Path(env.subst("$PROJECT_DIR")) / "src" / "web" / "public"
 output = Path(env.subst("$BUILD_DIR")) / "generated"
 output.mkdir(parents=True, exist_ok=True)
 header = output / "web_assets.generated.h"
 parts = ["#pragma once\n#include <Arduino.h>\nnamespace WebAssets {\n"]
-for name, filename in (("index", "index.html"), ("style", "style.css"), ("app", "app.js")):
+for name, filename in (("index", "index.html"), ("style", "assets/css/style.css"), ("app", "assets/js/app.js")):
     data = (source / filename).read_bytes()
     if b"\x00" in data:
         raise ValueError(f"Unexpected NUL in {filename}")

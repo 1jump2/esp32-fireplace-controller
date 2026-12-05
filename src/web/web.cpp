@@ -13,6 +13,6 @@ void serve(WebServer& server, const char* mime, const char* data) {
 }
 void Web::registerRoutes(WebServer& server) {
   server.on("/", HTTP_GET, [&server] { serve(server, "text/html; charset=utf-8", WebAssets::index); });
-  server.on("/assets/style.css", HTTP_GET, [&server] { serve(server, "text/css; charset=utf-8", WebAssets::style); });
-  server.on("/assets/app.js", HTTP_GET, [&server] { serve(server, "application/javascript; charset=utf-8", WebAssets::app); });
+  server.on("/assets/css/style.css", HTTP_GET, [&server] { serve(server, "text/css; charset=utf-8", WebAssets::style); });
+  server.on("/assets/js/app.js", HTTP_GET, [&server] { serve(server, "application/javascript; charset=utf-8", WebAssets::app); });
 }
