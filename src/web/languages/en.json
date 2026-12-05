@@ -57,5 +57,18 @@
   "settings_save": "Save settings",
   "settings_restart": "Saved settings take effect after the controller is restarted. Restart only when the fireplace is safely off.",
   "settings_saved": "Settings saved. Restart the controller when safe to apply them.",
-  "settings_invalid": "Invalid settings response."
+  "settings_invalid": "Invalid settings response.",
+  "settings_wifi": "Wi-Fi",
+  "settings_clear_wifi": "Remove stored Wi-Fi password (open network)",
+  "settings_mqtt": "MQTT",
+  "settings_mqtt_host": "Broker host (blank disables MQTT)",
+  "settings_mqtt_port": "Broker port",
+  "settings_mqtt_prefix": "Topic prefix",
+  "settings_mqtt_username": "Broker username",
+  "settings_mqtt_password": "New broker password",
+  "settings_clear_mqtt": "Remove stored broker password",
+  "settings_mqtt_warning": "MQTT currently publishes status only. Broker authentication is required.",
+  "settings_new_token": "New API access token",
+  "settings_secret_hint": "Leave secret fields blank to retain existing values. Use the explicit removal option to clear a password.",
+  "settings_network_warning": "Network changes are not tested until restart. Keep your new token private. USB recovery is available if you lose access."
 }

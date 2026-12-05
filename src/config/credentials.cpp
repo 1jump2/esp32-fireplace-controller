@@ -27,10 +27,14 @@ bool loadCredentials(Credentials& credentials) {
   return true;
 }
 
-bool saveCredentials(const Credentials& c) {
-  if (c.wifiSsid.length() > 32 || c.wifiPassword.length() > 64 ||
+bool validateCredentials(const Credentials& c) {
+  return !(c.wifiSsid.length() > 32 || c.wifiPassword.length() > 64 ||
       c.mqttUsername.length() > 256 || c.mqttPassword.length() > 256 ||
-      (c.httpToken.length() && !AuthPolicy::validToken(c.httpToken))) return false;
+      (c.httpToken.length() && !AuthPolicy::validToken(c.httpToken)));
+}
+
+bool saveCredentials(const Credentials& c) {
+  if (!validateCredentials(c)) return false;
   Preferences p;
   if (!p.begin(storageNamespace, false)) return false;
   // Individual writes are not transactional.

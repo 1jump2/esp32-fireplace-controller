@@ -1,6 +1,7 @@
 #include "http.h"
 #include "../../web/web.h"
 #include "../../web/settings.h"
+#include "../../config/settings.h"
 #include "../../core/controller.h"
 #include "../../state/state.h"
 #include "../../profiles/profiles.h"
@@ -33,8 +34,9 @@ bool authorized() {
 void settingsPage() {
   if (!authorized()) return;
   Config stored;
+  Credentials credentials;
   String html;
-  if (!loadConfig(stored) || !Web::renderSettings(stored, activeLocale, html)) {
+  if (!loadConfig(stored) || !loadCredentials(credentials) || !Web::renderSettings(stored, credentials, activeLocale, html)) {
     error(503, "settings_unavailable"); return;
   }
   server->sendHeader("Cache-Control", "no-store");
@@ -47,15 +49,53 @@ void updateSettings() {
   if (server->header("Content-Type") != "application/x-www-form-urlencoded") {
     error(415, "expected_form"); return;
   }
-  if (server->args() != 2 || !server->hasArg("device_name") || !server->hasArg("locale")) {
-    error(400, "invalid_settings"); return;
+  const char* required[] = {"device_name", "locale", "wifi_ssid", "wifi_password",
+    "mqtt_host", "mqtt_port", "mqtt_prefix", "mqtt_username", "mqtt_password", "http_token"};
+  const char* optional[] = {"clear_wifi_password", "clear_mqtt_password"};
+  for (const auto* key : required) {
+    if (!server->hasArg(key)) { error(400, "invalid_settings"); return; }
+  }
+  for (int i = 0; i < server->args(); ++i) {
+    const String key = server->argName(i);
+    bool known = false;
+    for (const auto* name : required) if (key == name) known = true;
+    for (const auto* name : optional) if (key == name) known = true;
+    for (int j = 0; j < i; ++j) if (key == server->argName(j)) known = false;
+    if (!known) { error(400, "invalid_settings"); return; }
   }
   Config candidate;
-  if (!loadConfig(candidate)) { error(503, "settings_unavailable"); return; }
+  Credentials credentials;
+  if (!loadConfig(candidate) || !loadCredentials(credentials)) { error(503, "settings_unavailable"); return; }
   candidate.deviceName = server->arg("device_name");
   candidate.webLanguage = server->arg("locale");
-  if (!validateConfig(candidate)) { error(400, "invalid_settings"); return; }
-  if (!saveConfig(candidate)) { error(503, "settings_storage_failure"); return; }
+  candidate.mqttHost = server->arg("mqtt_host");
+  candidate.mqttTopicPrefix = server->arg("mqtt_prefix");
+  const String port = server->arg("mqtt_port");
+  uint32_t number = 0;
+  if (port.isEmpty() || port.length() > 5) { error(400, "invalid_settings"); return; }
+  for (size_t i = 0; i < port.length(); ++i) {
+    if (port[i] < '0' || port[i] > '9') { error(400, "invalid_settings"); return; }
+    number = number * 10 + port[i] - '0';
+  }
+  if (!number || number > UINT16_MAX) { error(400, "invalid_settings"); return; }
+  candidate.mqttPort = static_cast<uint16_t>(number);
+  credentials.wifiSsid = server->arg("wifi_ssid");
+  credentials.mqttUsername = server->arg("mqtt_username");
+  const String wifiPassword = server->arg("wifi_password");
+  const String mqttPassword = server->arg("mqtt_password");
+  const String newToken = server->arg("http_token");
+  const bool clearWifi = server->hasArg("clear_wifi_password");
+  const bool clearMqtt = server->hasArg("clear_mqtt_password");
+  if ((clearWifi && (server->arg("clear_wifi_password") != "1" || wifiPassword.length())) ||
+      (clearMqtt && (server->arg("clear_mqtt_password") != "1" || mqttPassword.length()))) {
+    error(400, "invalid_settings"); return;
+  }
+  if (clearWifi || wifiPassword.length()) credentials.wifiPassword = wifiPassword;
+  if (clearMqtt || mqttPassword.length()) credentials.mqttPassword = mqttPassword;
+  if (newToken.length()) credentials.httpToken = newToken;
+  const auto result = Settings::save(candidate, credentials);
+  if (result == Settings::Result::Invalid) { error(400, "invalid_settings"); return; }
+  if (result != Settings::Result::Saved) { error(503, "settings_storage_failure"); return; }
   send(200, "{\"saved\":true,\"restart_required\":true}");
 }
 void state() {

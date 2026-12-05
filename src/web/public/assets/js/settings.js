@@ -22,5 +22,6 @@ export function renderSettings(html, save) {
 export function settingsSaved(result) {
   if (result?.saved !== true || result?.restart_required !== true)
     throw new InterfaceError('settings_invalid');
+  byId('settings-content').replaceChildren();
   message(translate('settings_saved'));
 }

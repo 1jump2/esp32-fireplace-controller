@@ -10,6 +10,7 @@ struct Credentials {
   String httpToken;
 };
 
+bool validateCredentials(const Credentials& credentials);
 bool loadCredentials(Credentials& credentials);
 bool saveCredentials(const Credentials& credentials);
 bool clearCredentials();
