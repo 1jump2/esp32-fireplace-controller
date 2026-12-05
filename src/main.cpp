@@ -7,10 +7,11 @@
 #include <cstring>
 #include <esp_task_wdt.h>
 #include <WebServer.h>
-#include <Preferences.h>
 #include <secrets.h>
 #include <mqtt.h>
 #include "profiles/profiles.h"
+#include "core/controller.h"
+#include "state/state.h"
 #include "HardwareSerial.h"
 
 using namespace CC1101;
@@ -27,46 +28,19 @@ const uint16_t MQTT_PORT   = 1883;
 const char* MQTT_CLIENT_ID = "esp32_fireplace_1";
 const unsigned int MQTT_MAX_RETRIES = 5;
 
-bool fireplace_state_on = false;
 
 // -------------------- NETWORK OBJECTS --------------------
 
 WiFiClient espClient;
 PubSubClient mqttClient(espClient);
 WebServer server(80);
-Preferences prefs;
-
-static constexpr char PREF_NAMESPACE[] = "fireplace";
-static constexpr char PREF_KEY_STATE[] = "state";
 
 // -------------------- HELPERS --------------------
-
-static bool hasCommand(Command command) {
-  return findCommand(activeProfile(), command) != nullptr;
-}
-static bool sendCommand(Command command) {
-  const auto* payload = findCommand(activeProfile(), command);
-  return payload && Rf::transmit(payload->bytes, payload->length).ok();
-}
-bool send_on_btn_payload() { return sendCommand(Command::On); }
-bool send_off_btn_payload() { return sendCommand(Command::Off); }
-bool send_flame_effect_btn_payload() { return sendCommand(Command::Flame); }
-bool send_sound_btn_payload() { return sendCommand(Command::Sound); }
-bool send_left_btn_payload() { return sendCommand(Command::Left); }
-bool send_right_btn_payload() { return sendCommand(Command::Right); }
-bool send_plus_btn_payload() { return sendCommand(Command::Plus); }
-bool send_minus_btn_payload() { return sendCommand(Command::Minus); }
 
 void publish_state(const char* state) {
   Serial.print(F("[MQTT] Publishing state: "));
   Serial.println(state);
   mqttClient.publish(MQTT_STATE_TOPIC, state, true);  // retained
-}
-
-void persist_and_publish_state(bool on) {
-  fireplace_state_on = on;
-  prefs.putBool(PREF_KEY_STATE, fireplace_state_on);
-  publish_state(fireplace_state_on ? "ON" : "OFF");
 }
 
 void connect_wifi() {
@@ -103,7 +77,7 @@ void publish_ha_discovery() {
   mqttClient.publish(HA_DISCOVERY_PLUS_TOPIC , plus_payload_discovery, true);
   mqttClient.publish(HA_DISCOVERY_MINUS_TOPIC , minus_payload_discovery, true);
 
-  if (hasCommand(Command::Sound)) {
+  if (Controller::supports(Command::Sound)) {
     mqttClient.publish(HA_DISCOVERY_MINUS_TOPIC , sound_payload_discovery, true);
   }
 
@@ -132,7 +106,7 @@ void connect_mqtt() {
       publish_ha_discovery();
 
       // Publish current state
-      publish_state(fireplace_state_on ? "ON" : "OFF");
+      publish_state(State::name(State::current().observed));
     } else {
       Serial.print(F("failed, rc="));
       Serial.println(mqttClient.state());
@@ -160,32 +134,21 @@ void mqtt_callback(char* topic, byte* payload, unsigned int length) {
   Serial.println('\'');
 
   if (topicStr == MQTT_CMND_TOPIC) {
-    if (msg == "ON") {
-      if (send_on_btn_payload()) persist_and_publish_state(true);
-    } else if (msg == "OFF") {
-      if (send_off_btn_payload()) persist_and_publish_state(false);
-    } else if (msg == "FLAME") {
-      send_flame_effect_btn_payload();
-    } else if (msg == "SOUND") {
-      send_sound_btn_payload();
-    } else if (msg == "RIGHT") {
-      send_right_btn_payload();
-    } else if (msg == "LEFT") {
-      send_left_btn_payload();
-    } else if (msg == "PLUS") {
-      send_plus_btn_payload();
-    } else if (msg == "MINUS") {
-      send_minus_btn_payload();
-    } else {
-      Serial.println(F("[MQTT] Unknown command (expected 'ON' or 'OFF')."));
+    Command command;
+    if (!parseCommand(msg.c_str(), command)) {
+      Serial.println(F("[MQTT] Unknown command"));
+      return;
     }
+    const auto result = Controller::execute(command);
+    if (result.ok()) publish_state(State::name(State::current().observed));
+    else Serial.println(F("[MQTT] Command failed"));
   }
 }
 
 // -------------------- WEB SERVER HANDLERS --------------------
 
 String html_page() {
-  String state = fireplace_state_on ? "ON" : "OFF";
+  String state = State::name(State::current().observed);
 
   String html = F(
     "<!DOCTYPE html><html><head>"
@@ -208,22 +171,22 @@ String html_page() {
 
   // SOUND / FLAME (only include if supported in profilez)
   html += F("<div>");
-  if (hasCommand(Command::Sound)) {
+  if (Controller::supports(Command::Sound)) {
     html += F("<button class='sound' onclick=\"fetch('/sound')\">SOUND</button>");
   }
-  if (hasCommand(Command::Flame)) {
+  if (Controller::supports(Command::Flame)) {
     html += F("<button class='flame' onclick=\"fetch('/flame')\">FLAME</button>");
   }
   html += F("</div>");
 
   html += F("<div>");
-  if (hasCommand(Command::Left))  html += F("<button class='left' onclick=\"fetch('/left')\">LEFT</button>");
-  if (hasCommand(Command::Right)) html += F("<button class='right' onclick=\"fetch('/right')\">RIGHT</button>");
+  if (Controller::supports(Command::Left))  html += F("<button class='left' onclick=\"fetch('/left')\">LEFT</button>");
+  if (Controller::supports(Command::Right)) html += F("<button class='right' onclick=\"fetch('/right')\">RIGHT</button>");
   html += F("</div>");
 
   html += F("<div>");
-  if (hasCommand(Command::Plus))  html += F("<button class='plus' onclick=\"fetch('/plus')\">PLUS</button>");
-  if (hasCommand(Command::Minus)) html += F("<button class='minus' onclick=\"fetch('/minus')\">MINUS</button>");
+  if (Controller::supports(Command::Plus))  html += F("<button class='plus' onclick=\"fetch('/plus')\">PLUS</button>");
+  if (Controller::supports(Command::Minus)) html += F("<button class='minus' onclick=\"fetch('/minus')\">MINUS</button>");
   html += F("</div>");
 
   html += F(
@@ -247,50 +210,24 @@ void handleRoot() {
   server.send(200, "text/html", html_page());
 }
 
-void handleOn() {
-  if (!send_on_btn_payload()) { server.send(503, "application/json", "{\"error\":\"command_failed\"}"); return; }
-  persist_and_publish_state(true);
-  server.send(200, "application/json", "{\"result\":\"ON\"}");
-}
-
-void handleOff() {
-  if (!send_off_btn_payload()) { server.send(503, "application/json", "{\"error\":\"command_failed\"}"); return; }
-  persist_and_publish_state(false);
-  server.send(200, "application/json", "{\"result\":\"OFF\"}");
-}
-
-void handleFlame() {
-  if (!send_flame_effect_btn_payload()) { server.send(503, "application/json", "{\"error\":\"command_failed\"}"); return; }
-  server.send(200, "application/json", "{\"result\":\"FLAME\"}");
-}
-
-void handleSound() {
-  if (!send_sound_btn_payload()) { server.send(503, "application/json", "{\"error\":\"command_failed\"}"); return; }
-  server.send(200, "application/json", "{\"result\":\"SOUND\"}");
-}
-
-void handleLeft() {
-  if (!send_left_btn_payload()) { server.send(503, "application/json", "{\"error\":\"command_failed\"}"); return; }
-  server.send(200, "application/json", "{\"result\":\"LEFT\"}");
-}
-
-void handleRight() {
-  if (!send_right_btn_payload()) { server.send(503, "application/json", "{\"error\":\"command_failed\"}"); return; }
-  server.send(200, "application/json", "{\"result\":\"RIGHT\"}");
-}
-
-void handlePlus() {
-  if (!send_plus_btn_payload()) { server.send(503, "application/json", "{\"error\":\"command_failed\"}"); return; }
-  server.send(200, "application/json", "{\"result\":\"PLUS\"}");
-}
-
-void handleMinus() {
-  if (!send_minus_btn_payload()) { server.send(503, "application/json", "{\"error\":\"command_failed\"}"); return; }
-  server.send(200, "application/json", "{\"result\":\"MINUS\"}");
+void handleCommand(Command command) {
+  const auto result = Controller::execute(command);
+  if (!result.ok()) {
+    server.send(result.error == CommandError::Unsupported ? 400 : 503,
+                "application/json", "{\"error\":\"command_failed\"}");
+    return;
+  }
+  publish_state(State::name(State::current().observed));
+  server.send(200, "application/json",
+              String("{\"result\":\"") + commandName(command) + "\",\"transmitted\":true}");
 }
 
 void handleState() {
-  String json = String("{\"state\":\"") + (fireplace_state_on ? "ON" : "OFF") + "\"}";
+  const auto& state = State::current();
+  String json = String("{\"state\":\"") + State::name(state.observed)
+      + "\",\"requested\":\"" + State::name(state.requested)
+      + "\",\"transmitted\":\"" + State::name(state.transmitted)
+      + "\",\"heating\":\"" + State::name(state.heating) + "\"}";
   server.send(200, "application/json", json);
 }
 
@@ -316,24 +253,18 @@ void setup() {
   // Start reboot watchdog
   last_reboot = millis();
 
-  prefs.begin(PREF_NAMESPACE, false);
-  fireplace_state_on = prefs.getBool(PREF_KEY_STATE, false);
-  Serial.print(F("[STATE] Restored persisted state: "));
-  Serial.println(fireplace_state_on ? F("ON") : F("OFF"));
-
   connect_wifi();
 
   // Web server routes
   server.on("/", HTTP_GET, handleRoot);
-  server.on("/on", HTTP_GET, handleOn);
-  server.on("/off", HTTP_GET, handleOff);
-  server.on("/flame", HTTP_GET, handleFlame);
-  server.on("/flame", HTTP_GET, handleFlame);
-  server.on("/sound", HTTP_GET, handleSound);
-  server.on("/left", HTTP_GET, handleLeft);
-  server.on("/right", HTTP_GET, handleRight);
-  server.on("/plus", HTTP_GET, handlePlus);
-  server.on("/minus", HTTP_GET, handleMinus);
+  server.on("/on", HTTP_GET, [] { handleCommand(Command::On); });
+  server.on("/off", HTTP_GET, [] { handleCommand(Command::Off); });
+  server.on("/flame", HTTP_GET, [] { handleCommand(Command::Flame); });
+  server.on("/sound", HTTP_GET, [] { handleCommand(Command::Sound); });
+  server.on("/left", HTTP_GET, [] { handleCommand(Command::Left); });
+  server.on("/right", HTTP_GET, [] { handleCommand(Command::Right); });
+  server.on("/plus", HTTP_GET, [] { handleCommand(Command::Plus); });
+  server.on("/minus", HTTP_GET, [] { handleCommand(Command::Minus); });
   server.on("/state", HTTP_GET, handleState);
   server.begin();
   Serial.println(F("[HTTP] Web server started on port 80."));
