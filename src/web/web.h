@@ -1,5 +1,13 @@
 #pragma once
 #include <WebServer.h>
 namespace Web {
-void registerRoutes(WebServer& server);
+struct PageSettings {
+  String deviceName;
+  String apiBase;
+  uint32_t pollMs;
+  uint32_t requestTimeoutMs;
+  size_t minTokenLength;
+  size_t maxTokenLength;
+};
+void registerRoutes(WebServer& server, const PageSettings& settings);
 }

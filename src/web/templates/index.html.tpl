@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Connecting…</title>
+<title>{{device_name}}</title>
 <link rel="stylesheet" href="/assets/css/style.css">
 </head>
 <body>
-<header><h1 id="device-name">Connecting…</h1><p id="connection" role="status">Disconnected</p></header>
-<main>
+<header><h1 id="device-name">{{device_name}}</h1><p id="connection" role="status">Disconnected</p></header>
+<main data-api-base="{{api_base}}" data-poll-ms="{{poll_ms}}" data-request-timeout-ms="{{request_timeout_ms}}">
 <noscript>JavaScript is required to use this interface.</noscript>
 <section>
 <h2>Access</h2>
 <form id="access">
 <label for="token">API access token</label>
-<input id="token" type="password" autocomplete="off" required disabled>
+<input id="token" type="password" autocomplete="off" required minlength="{{min_token_length}}" maxlength="{{max_token_length}}" disabled>
 <button type="submit" id="connect" disabled>Connect</button>
 <button type="button" id="disconnect">Disconnect</button>
 </form>

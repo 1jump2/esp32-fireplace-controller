@@ -1,13 +1,3 @@
-export async function bootstrap() {
-  const response = await fetch('/web-config', {cache: 'no-store', signal: AbortSignal.timeout(10000)});
-  if (!response.ok) throw new Error('Configuration unavailable');
-  const config = await response.json();
-  if (typeof config.apiBase !== 'string' || !config.apiBase.startsWith('/') ||
-      !['pollMs', 'requestTimeoutMs', 'minTokenLength', 'maxTokenLength'].every(key =>
-        Number.isSafeInteger(config[key]) && config[key] > 0)) throw new Error('Invalid web configuration');
-  return config;
-}
-
 export function createApi(config, token = '', sessionSignal) {
   return async function request(path, options = {}, text = false) {
     const controller = new AbortController();

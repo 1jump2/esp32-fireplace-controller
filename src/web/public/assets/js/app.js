@@ -1,17 +1,16 @@
-import {bootstrap, createApi} from './api.js';
 import {createSession} from './session.js';
 import {byId, message} from './ui.js';
 
 async function initialize() {
   try {
-    const config = await bootstrap();
-    const name = await createApi(config)('/device/name', {}, true);
-    document.title = name;
-    byId('device-name').textContent = name;
-    const session = createSession(config);
+    const data = document.querySelector('main').dataset;
+    const options = {apiBase: data.apiBase, pollMs: Number(data.pollMs),
+      requestTimeoutMs: Number(data.requestTimeoutMs)};
+    if (!options.apiBase || !Number.isSafeInteger(options.pollMs) || options.pollMs <= 0 ||
+        !Number.isSafeInteger(options.requestTimeoutMs) || options.requestTimeoutMs <= 0)
+      throw new Error('Invalid interface parameters');
+    const session = createSession(options);
     const input = byId('token');
-    input.minLength = config.minTokenLength;
-    input.maxLength = config.maxTokenLength;
     byId('access').addEventListener('submit', event => {
       event.preventDefault();
       const token = input.value;
@@ -23,7 +22,6 @@ async function initialize() {
     input.disabled = false;
     byId('connect').disabled = false;
   } catch (error) {
-    byId('device-name').textContent = 'Device unavailable';
     message(error.message);
   }
 }

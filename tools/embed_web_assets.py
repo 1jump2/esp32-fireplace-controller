@@ -12,6 +12,9 @@ mime = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
         ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json"}
 parts = ["#pragma once\n#include <Arduino.h>\nnamespace WebAssets {\n"]
 entries = []
+template = source.parent / "templates" / "index.html.tpl"
+data = template.read_bytes()
+parts.append("static const uint8_t indexTemplate[] PROGMEM = {" + ", ".join(str(b) for b in data) + ", 0};\n")
 for path in sorted(source.rglob("*")):
     if not path.is_file():
         continue
@@ -20,7 +23,7 @@ for path in sorted(source.rglob("*")):
         continue
     if path.is_symlink() or path.suffix.lower() not in mime:
         raise ValueError(f"Unsupported public asset: {relative}")
-    route = "/" if relative.as_posix() == "index.html" else "/" + relative.as_posix()
+    route = "/" + relative.as_posix()
     name = f"asset_{len(entries)}"
     data = path.read_bytes()
     parts.append(f"static const uint8_t {name}[] PROGMEM = {{\n")
@@ -28,8 +31,6 @@ for path in sorted(source.rglob("*")):
         parts.append("  " + ", ".join(str(b) for b in data[offset:offset + 16]) + ",\n")
     parts.append("  0\n};\n")
     entries.append(f"  {{{json.dumps(route)}, {json.dumps(mime[path.suffix.lower()])}, {name}, {len(data)}}},\n")
-if not (source / "index.html").is_file():
-    raise ValueError("Missing public index.html")
 parts.append("struct Asset { const char* route; const char* mime; const uint8_t* data; size_t length; };\n")
 parts.append("static const Asset assets[] = {\n" + "".join(entries) + "};\n}\n")
 content = "".join(parts)
