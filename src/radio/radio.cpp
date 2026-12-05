@@ -1,4 +1,5 @@
 #include "radio.h"
+#include "../diagnostics/diagnostics.h"
 #include "../config/hardware.h"
 #include <Arduino.h>
 
@@ -8,6 +9,7 @@ Radio radio(Hardware::cs, Hardware::clk, Hardware::miso, Hardware::mosi, Hardwar
 bool available = false;
 bool check(Status status, const char* operation) {
   if (status == static_cast<Status>(0)) return true;
+  Diagnostics::recordRadioError(operation, status);
   Serial.print("[RF] ");
   Serial.print(operation);
   Serial.print(": ");

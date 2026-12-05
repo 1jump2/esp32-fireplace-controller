@@ -12,6 +12,7 @@
 #include "profiles/profiles.h"
 #include "core/controller.h"
 #include "state/state.h"
+#include "diagnostics/diagnostics.h"
 #include "HardwareSerial.h"
 
 using namespace CC1101;
@@ -281,6 +282,7 @@ void setup() {
     Serial.println(F("[RF] Initialisation failed"));
   }
   Serial.println(activeProfile().name);
+  Diagnostics::print();
 }
 
 void loop() {
@@ -297,6 +299,10 @@ void loop() {
   }
 
   server.handleClient();
+  // Local USB serial diagnostics; no RF transmission is triggered.
+  while (Serial.available() > 0) {
+    if (Serial.read() == '?') Diagnostics::print();
+  }
 
   // Check last reboot
   if (millis() - last_reboot > REBOOT_INTERVAL) {
