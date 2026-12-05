@@ -1,3 +1,4 @@
+import {clearSettings, showSettings, renderSettings, settingsSaved} from './settings.js';
 import {translate, label, errorMessage, InterfaceError} from './language.js';
 import {createApi} from './api.js';
 import {byId, message, renderState, renderCommands, lock} from './ui.js';
@@ -10,6 +11,7 @@ export function createSession(config) {
       current.abort.abort();
     }
     current = undefined;
+    clearSettings();
     byId('authenticated').hidden = true;
     byId('controls').replaceChildren();
     byId('state-values').replaceChildren();
@@ -67,6 +69,7 @@ export function createSession(config) {
         if (current === session) renderState(next);
       }));
       byId('authenticated').hidden = false;
+      showSettings();
       byId('connection').textContent = translate('connected');
       session.busy = false;
       lock(false);
@@ -83,5 +86,18 @@ export function createSession(config) {
       if (current === session) byId('details').textContent = JSON.stringify(data, null, 2);
     });
   }
-  return {connect, disconnect, diagnostics};
+  function settings() {
+    const session = current;
+    if (!session) return;
+    return run(session, async () => {
+      const html = await session.request('/settings', {}, true);
+      if (current !== session) return;
+      renderSettings(html, body => run(session, async () => {
+        const result = await session.request('/settings', {method: 'POST',
+          headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body});
+        if (current === session) settingsSaved(result);
+      }));
+    });
+  }
+  return {connect, disconnect, diagnostics, settings};
 }

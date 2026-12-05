@@ -51,5 +51,11 @@
   "setup_invalid": "Invalid setup details.",
   "setup_connecting": "Checking Wi-Fi connection. Keep the device powered on.",
   "setup_failed": "Setup failed. Restart the device and try again.",
-  "setup_success": "Setup complete."
+  "setup_success": "Setup complete.",
+  "settings_title": "Settings",
+  "settings_load": "Edit settings",
+  "settings_save": "Save settings",
+  "settings_restart": "Saved settings take effect after the controller is restarted. Restart only when the fireplace is safely off.",
+  "settings_saved": "Settings saved. Restart the controller when safe to apply them.",
+  "settings_invalid": "Invalid settings response."
 }

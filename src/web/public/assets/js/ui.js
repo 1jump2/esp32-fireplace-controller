@@ -28,4 +28,6 @@ export function renderCommands(commands, execute) {
 export function lock(value) {
   for (const button of byId('controls').querySelectorAll('button')) button.disabled = value;
   byId('diagnostics').disabled = value;
+  byId('settings-load').disabled = value;
+  for (const button of byId('settings-content').querySelectorAll('button')) button.disabled = value;
 }

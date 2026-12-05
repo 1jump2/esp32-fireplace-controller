@@ -1,5 +1,6 @@
 #include "http.h"
 #include "../../web/web.h"
+#include "../../web/settings.h"
 #include "../../core/controller.h"
 #include "../../state/state.h"
 #include "../../profiles/profiles.h"
@@ -10,6 +11,7 @@
 namespace {
 std::unique_ptr<WebServer> server;
 String token;
+String activeLocale;
 constexpr char api[] = "/api/v1";
 void send(int status, const String& body) {
   server->sendHeader("Cache-Control", "no-store");
@@ -27,6 +29,34 @@ bool authorized() {
   for (size_t i = 0; i < expected.length(); ++i) diff |= supplied[i] ^ expected[i];
   if (diff) { error(401, "unauthorized"); return false; }
   return true;
+}
+void settingsPage() {
+  if (!authorized()) return;
+  Config stored;
+  String html;
+  if (!loadConfig(stored) || !Web::renderSettings(stored, activeLocale, html)) {
+    error(503, "settings_unavailable"); return;
+  }
+  server->sendHeader("Cache-Control", "no-store");
+  server->sendHeader("X-Content-Type-Options", "nosniff");
+  server->sendHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; form-action 'none'");
+  server->send(200, "text/html; charset=utf-8", html);
+}
+void updateSettings() {
+  if (!authorized()) return;
+  if (server->header("Content-Type") != "application/x-www-form-urlencoded") {
+    error(415, "expected_form"); return;
+  }
+  if (server->args() != 2 || !server->hasArg("device_name") || !server->hasArg("locale")) {
+    error(400, "invalid_settings"); return;
+  }
+  Config candidate;
+  if (!loadConfig(candidate)) { error(503, "settings_unavailable"); return; }
+  candidate.deviceName = server->arg("device_name");
+  candidate.webLanguage = server->arg("locale");
+  if (!validateConfig(candidate)) { error(400, "invalid_settings"); return; }
+  if (!saveConfig(candidate)) { error(503, "settings_storage_failure"); return; }
+  send(200, "{\"saved\":true,\"restart_required\":true}");
 }
 void state() {
   if (!authorized()) return;
@@ -65,6 +95,7 @@ void command() {
 }
 void Http::begin(const Config& config, const Credentials& credentials) {
   token = credentials.httpToken;
+  activeLocale = config.webLanguage;
   server.reset(new WebServer(config.httpPort));
   const char* headers[] = {"Authorization", "Content-Type"};
   server->collectHeaders(headers, 2);
@@ -76,6 +107,8 @@ void Http::begin(const Config& config, const Credentials& credentials) {
     if (authorized()) send(200, Diagnostics::snapshot());
   });
   server->on(String(api) + "/commands", HTTP_POST, command);
+  server->on((String(api) + "/settings").c_str(), HTTP_GET, settingsPage);
+  server->on((String(api) + "/settings").c_str(), HTTP_POST, updateSettings);
   server->onNotFound([] { error(404, "not_found"); });
   server->begin();
 }

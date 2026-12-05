@@ -37,9 +37,16 @@
 <pre id="details"></pre>
 </section>
 </div>
+<section id="settings-section" hidden>
+<h2>{{lang.settings_title}}</h2>
+<button id="settings-load" type="button">{{lang.settings_load}}</button>
+<div id="settings-content"></div>
+</section>
 <p id="message" role="status" aria-live="polite"></p>
 </main>
 <template id="interface-messages">
+<span data-key="settings_saved">{{lang.settings_saved}}</span>
+<span data-key="settings_invalid">{{lang.settings_invalid}}</span>
 <span data-key="disconnected">{{lang.disconnected}}</span>
 <span data-key="connecting">{{lang.connecting}}</span>
 <span data-key="connected">{{lang.connected}}</span>

@@ -20,6 +20,7 @@ async function initialize() {
     });
     byId('disconnect').addEventListener('click', () => { session.disconnect(); message(translate('disconnected')); });
     byId('diagnostics').addEventListener('click', session.diagnostics);
+    byId('settings-load').addEventListener('click', session.settings);
     input.disabled = false;
     byId('connect').disabled = false;
   } catch (error) {
