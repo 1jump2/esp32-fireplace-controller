@@ -12,7 +12,8 @@ bool validateConfig(const Config& c) {
          c.mqttTopicPrefix.indexOf('+') < 0 && c.mqttTopicPrefix.indexOf('#') < 0 &&
          c.mqttMaxRetries > 0 && c.mqttRetryMs > 0 &&
          c.wifiRetryMs > 0 && c.wifiTimeoutMs >= c.wifiRetryMs &&
-         c.httpPort > 0;
+         c.httpPort > 0 && c.webPollMs >= 250 && c.webPollMs <= 60000 &&
+         c.webRequestTimeoutMs >= 1000 && c.webRequestTimeoutMs <= 120000;
 }
 
 bool loadConfig(Config& config) {
@@ -28,6 +29,8 @@ bool loadConfig(Config& config) {
   c.wifiTimeoutMs = p.getUInt("wifi_timeout", c.wifiTimeoutMs);
   c.wifiRetryMs = p.getUInt("wifi_retry_ms", c.wifiRetryMs);
   c.httpPort = p.getUShort("http_port", c.httpPort);
+  c.webPollMs = p.getUInt("web_poll_ms", c.webPollMs);
+  c.webRequestTimeoutMs = p.getUInt("web_timeout_ms", c.webRequestTimeoutMs);
   p.end();
   if (!validateConfig(c)) return false;
   config = c;
@@ -40,7 +43,7 @@ bool saveConfig(const Config& c) {
   if (!p.begin(storageNamespace, false)) return false;
   // Preferences writes individual keys; this is not a transactional update.
   bool ok = p.putString("name", c.deviceName) == c.deviceName.length();
-  ok = (p.putString("mqtt_host", c.mqttHost) == c.mqttHost.length()) && ok;
+  ok = (c.mqttHost.isEmpty() ? (!p.isKey("mqtt_host") || p.remove("mqtt_host")) : p.putString("mqtt_host", c.mqttHost) == c.mqttHost.length()) && ok;
   ok = (p.putUShort("mqtt_port", c.mqttPort) == sizeof(c.mqttPort)) && ok;
   ok = (p.putString("mqtt_prefix", c.mqttTopicPrefix) == c.mqttTopicPrefix.length()) && ok;
   ok = (p.putUChar("mqtt_retries", c.mqttMaxRetries) == sizeof(c.mqttMaxRetries)) && ok;
@@ -48,6 +51,8 @@ bool saveConfig(const Config& c) {
   ok = (p.putUInt("wifi_timeout", c.wifiTimeoutMs) == sizeof(c.wifiTimeoutMs)) && ok;
   ok = (p.putUInt("wifi_retry_ms", c.wifiRetryMs) == sizeof(c.wifiRetryMs)) && ok;
   ok = (p.putUShort("http_port", c.httpPort) == sizeof(c.httpPort)) && ok;
+  ok = (p.putUInt("web_poll_ms", c.webPollMs) == sizeof(c.webPollMs)) && ok;
+  ok = (p.putUInt("web_timeout_ms", c.webRequestTimeoutMs) == sizeof(c.webRequestTimeoutMs)) && ok;
   p.end();
   return ok;
 }

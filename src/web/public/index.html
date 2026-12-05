@@ -7,37 +7,38 @@
 <link rel="stylesheet" href="/assets/css/style.css">
 </head>
 <body>
-<h1 id="device-name">Connecting…</h1>
+<header><h1 id="device-name">Connecting…</h1><p id="connection" role="status">Disconnected</p></header>
+<main>
+<noscript>JavaScript is required to use this interface.</noscript>
 <section>
 <h2>Access</h2>
 <form id="access">
 <label for="token">API access token</label>
-<input id="token" type="password" autocomplete="off" required minlength="32">
-<button type="submit">Connect</button>
+<input id="token" type="password" autocomplete="off" required disabled>
+<button type="submit" id="connect" disabled>Connect</button>
 <button type="button" id="disconnect">Disconnect</button>
 </form>
 <small>Use only on a trusted isolated network. This connection is not encrypted.</small>
 </section>
+<div id="authenticated" hidden>
 <section>
 <h2>Appliance state</h2>
-<dl>
-<dt>Observed power</dt><dd id="state">UNKNOWN</dd>
-<dt>Requested power</dt><dd id="requested">UNKNOWN</dd>
-<dt>Last transmitted power</dt><dd id="transmitted">UNKNOWN</dd>
-<dt>Heating</dt><dd id="heating">UNKNOWN</dd>
-</dl>
+<dl id="state-values"></dl>
 <small>Radio transmission is not confirmation of appliance operation.</small>
 </section>
 <section>
 <h2>Controls</h2>
 <div id="controls">Connect to load supported commands.</div>
-<p id="message" role="status" aria-live="polite"></p>
+
 </section>
 <section>
 <h2>Diagnostics</h2>
 <button id="diagnostics" disabled>Refresh diagnostics</button>
 <pre id="details"></pre>
 </section>
-<script src="/assets/js/app.js" defer></script>
+</div>
+<p id="message" role="status" aria-live="polite"></p>
+</main>
+<script type="module" src="/assets/js/app.js"></script>
 </body>
 </html>

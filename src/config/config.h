@@ -11,6 +11,8 @@ struct Config {
   uint32_t wifiTimeoutMs = 30000;
   uint32_t wifiRetryMs = 500;
   uint16_t httpPort = 80;
+  uint32_t webPollMs = 3000;
+  uint32_t webRequestTimeoutMs = 10000;
 };
 
 bool validateConfig(const Config& config);

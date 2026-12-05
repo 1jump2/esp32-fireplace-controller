@@ -10,3 +10,5 @@ POST /api/v1/commands: Content-Type: text/plain, body exact uppercase command na
 Legacy GET control URLs are removed for safety. The root page uses the authenticated v1 API. No automatic command retries. HTTP server port comes from Config. API responses are JSON; the command request is plain text to avoid adding a JSON parser for a single scalar.
 
 GET /api/v1/device/name: configured display name as UTF-8 plain text, public so the login page can display it. No credentials or appliance state are exposed.
+
+GET /web-config: public frontend bootstrap configuration, no secrets. Returns API base, web timing settings and token length policy.

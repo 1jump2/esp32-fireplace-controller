@@ -11,6 +11,7 @@ namespace {
 std::unique_ptr<WebServer> server;
 String token;
 String deviceName;
+uint32_t pollMs, requestTimeoutMs;
 constexpr char api[] = "/api/v1";
 void send(int status, const String& body) {
   server->sendHeader("Cache-Control", "no-store");
@@ -20,7 +21,7 @@ void error(int status, const char* code) {
   send(status, String("{\"error\":\"") + code + "\"}");
 }
 bool authorized() {
-  if (token.length() < 32) { error(503, "http_not_configured"); return false; }
+  if (!AuthPolicy::validToken(token)) { error(503, "http_not_configured"); return false; }
   const String supplied = server->header("Authorization");
   const String expected = "Bearer " + token;
   if (supplied.length() != expected.length()) { error(401, "unauthorized"); return false; }
@@ -67,10 +68,17 @@ void command() {
 void Http::begin(const Config& config, const Credentials& credentials) {
   token = credentials.httpToken;
   deviceName = config.deviceName;
+  pollMs = config.webPollMs;
+  requestTimeoutMs = config.webRequestTimeoutMs;
   server.reset(new WebServer(config.httpPort));
   const char* headers[] = {"Authorization", "Content-Type"};
   server->collectHeaders(headers, 2);
   Web::registerRoutes(*server);
+  server->on("/web-config", HTTP_GET, [] {
+    send(200, String("{\"apiBase\":\"") + api + "\",\"pollMs\":" + pollMs
+      + ",\"requestTimeoutMs\":" + requestTimeoutMs + ",\"minTokenLength\":" + AuthPolicy::minTokenLength
+      + ",\"maxTokenLength\":" + AuthPolicy::maxTokenLength + "}");
+  });
   // Public display name only; no credentials, identifiers or appliance state.
   server->on(String(api) + "/device/name", HTTP_GET, [] {
     server->sendHeader("Cache-Control", "no-store");

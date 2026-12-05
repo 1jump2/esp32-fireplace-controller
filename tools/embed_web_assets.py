@@ -1,22 +1,37 @@
-"""Generate flash-resident web assets in the environment's build directory."""
+"""Embed the public document tree into firmware flash."""
 from pathlib import Path
+import json
 
 Import("env")
-
 source = Path(env.subst("$PROJECT_DIR")) / "src" / "web" / "public"
 output = Path(env.subst("$BUILD_DIR")) / "generated"
 output.mkdir(parents=True, exist_ok=True)
 header = output / "web_assets.generated.h"
+mime = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
+        ".js": "application/javascript; charset=utf-8", ".svg": "image/svg+xml",
+        ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json"}
 parts = ["#pragma once\n#include <Arduino.h>\nnamespace WebAssets {\n"]
-for name, filename in (("index", "index.html"), ("style", "assets/css/style.css"), ("app", "assets/js/app.js")):
-    data = (source / filename).read_bytes()
-    if b"\x00" in data:
-        raise ValueError(f"Unexpected NUL in {filename}")
-    parts.append(f"static const char {name}[] PROGMEM = {{\n")
+entries = []
+for path in sorted(source.rglob("*")):
+    if not path.is_file():
+        continue
+    relative = path.relative_to(source)
+    if any(part.startswith(".") for part in relative.parts):
+        continue
+    if path.is_symlink() or path.suffix.lower() not in mime:
+        raise ValueError(f"Unsupported public asset: {relative}")
+    route = "/" if relative.as_posix() == "index.html" else "/" + relative.as_posix()
+    name = f"asset_{len(entries)}"
+    data = path.read_bytes()
+    parts.append(f"static const uint8_t {name}[] PROGMEM = {{\n")
     for offset in range(0, len(data), 16):
         parts.append("  " + ", ".join(str(b) for b in data[offset:offset + 16]) + ",\n")
     parts.append("  0\n};\n")
-parts.append("}\n")
+    entries.append(f"  {{{json.dumps(route)}, {json.dumps(mime[path.suffix.lower()])}, {name}, {len(data)}}},\n")
+if not (source / "index.html").is_file():
+    raise ValueError("Missing public index.html")
+parts.append("struct Asset { const char* route; const char* mime; const uint8_t* data; size_t length; };\n")
+parts.append("static const Asset assets[] = {\n" + "".join(entries) + "};\n}\n")
 content = "".join(parts)
 if not header.exists() or header.read_text(encoding="utf-8") != content:
     header.write_text(content, encoding="utf-8")

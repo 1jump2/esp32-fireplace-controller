@@ -13,3 +13,11 @@ struct Credentials {
 bool loadCredentials(Credentials& credentials);
 bool saveCredentials(const Credentials& credentials);
 bool clearCredentials();
+
+namespace AuthPolicy {
+constexpr size_t minTokenLength = 32;
+constexpr size_t maxTokenLength = 128;
+inline bool validToken(const String& token) {
+  return token.length() >= minTokenLength && token.length() <= maxTokenLength;
+}
+}
