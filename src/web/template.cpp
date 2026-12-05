@@ -14,7 +14,7 @@ bool appendEscaped(String& output, const String& value) {
   return true;
 }
 }
-bool Template::render(const char* source, const Variable* variables, size_t count, String& output) {
+bool Template::render(const char* source, const Variable* variables, size_t count, String& output, const Variable* language, size_t languageCount) {
   output = "";
   while (*source) {
     if (source[0] != '{' || source[1] != '{') {
@@ -25,10 +25,11 @@ bool Template::render(const char* source, const Variable* variables, size_t coun
     const char* end = strstr(source, "}}");
     if (!end) return false;
     bool found = false;
-    for (size_t i = 0; i < count; ++i) {
-      const size_t length = strlen(variables[i].name);
-      if (length == static_cast<size_t>(end - source) && !strncmp(source, variables[i].name, length)) {
-        if (!appendEscaped(output, variables[i].value)) return false;
+    for (size_t i = 0; i < count + languageCount; ++i) {
+      const auto& variable = i < count ? variables[i] : language[i - count];
+      const size_t length = strlen(variable.name);
+      if (length == static_cast<size_t>(end - source) && !strncmp(source, variable.name, length)) {
+        if (!appendEscaped(output, variable.value)) return false;
         found = true;
         break;
       }

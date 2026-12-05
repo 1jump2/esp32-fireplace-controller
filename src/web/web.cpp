@@ -1,6 +1,7 @@
 #include "web.h"
 #include "web_assets.generated.h"
 #include "template.h"
+#include "languages/en.h"
 
 namespace {
 void headers(WebServer& server) {
@@ -22,11 +23,15 @@ void Web::registerRoutes(WebServer& server, const PageSettings& settings) {
       {"poll_ms", String(settings.pollMs)}, {"request_timeout_ms", String(settings.requestTimeoutMs)},
       {"min_token_length", String(settings.minTokenLength)}, {"max_token_length", String(settings.maxTokenLength)}
     };
+    size_t languageCount = 0;
+    const auto* language = Language::English::variables(languageCount);
     String page;
     headers(server);
     if (!Template::render(reinterpret_cast<const char*>(WebAssets::indexTemplate),
-                          variables, sizeof(variables) / sizeof(variables[0]), page)) {
-      server.send(500, "text/plain", "Page unavailable");
+                          variables, sizeof(variables) / sizeof(variables[0]), page, language, languageCount)) {
+      String error;
+      Template::render("{{lang.page_unavailable}}", nullptr, 0, error, language, languageCount);
+      server.send(500, "text/plain; charset=utf-8", error);
       return;
     }
     server.send(200, "text/html; charset=utf-8", page);

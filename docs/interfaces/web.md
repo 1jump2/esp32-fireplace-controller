@@ -7,3 +7,5 @@ Public CSS and JavaScript assets are discovered recursively under src/web/public
 Only the API base and two client timing parameters are supplied as HTML data attributes. Token length hints are rendered as input attributes; server-side authentication remains authoritative. No configuration endpoint exists. These rendered values are public, not secrets.
 
 The token remains in page memory. Commands require explicit clicks and are never automatically retried. State polling runs while connected. Diagnostics are loaded on demand. HTTP is plaintext; use only on an isolated trusted network. Provisioning, compilation, browser and hardware validation remain outstanding.
+
+Template copy and the HTML language identifier are defined in src/web/languages/en.h, outside the public directory. Language variables use the lang. namespace and the same escaping renderer as page variables. English is the initial server-selected catalogue; JavaScript-generated messages are not yet localised.
