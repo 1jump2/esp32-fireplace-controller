@@ -1,3 +1,4 @@
+import {translate, label, errorMessage, InterfaceError} from './language.js';
 import {createApi} from './api.js';
 import {byId, message, renderState, renderCommands, lock} from './ui.js';
 
@@ -13,14 +14,15 @@ export function createSession(config) {
     byId('controls').replaceChildren();
     byId('state-values').replaceChildren();
     byId('details').textContent = '';
-    byId('connection').textContent = 'Disconnected';
+    byId('connection').textContent = translate('disconnected');
     byId('connect').disabled = false;
     byId('token').disabled = false;
   }
   function schedule(session) {
     if (current !== session) return;
     session.timer = setTimeout(() => run(session, async () => {
-      renderState(await session.request('/state'));
+      const state = await session.request('/state');
+      if (current === session) renderState(state);
     }), config.pollMs);
   }
   async function run(session, action) {
@@ -30,7 +32,7 @@ export function createSession(config) {
     lock(true);
     try { await action(); }
     catch (error) {
-      if (current === session) { disconnect(); message(error.message); }
+      if (current === session) { disconnect(); message(errorMessage(error)); }
     } finally {
       if (current === session) {
         session.busy = false;
@@ -46,7 +48,7 @@ export function createSession(config) {
     current = session;
     byId('connect').disabled = true;
     byId('token').disabled = true;
-    byId('connection').textContent = 'Connecting';
+    byId('connection').textContent = translate('connecting');
     try {
       const commands = await session.request('/capabilities');
       const state = await session.request('/state');
@@ -56,21 +58,21 @@ export function createSession(config) {
         try {
           const result = await session.request('/commands', {method: 'POST',
             headers: {'Content-Type': 'text/plain'}, body: command});
-          if (result.transmitted !== true || result.command !== command) throw new Error('Unconfirmed response');
-          if (current === session) message(command + ' transmitted; appliance state unconfirmed.');
+          if (result.transmitted !== true || result.command !== command) throw new InterfaceError('unconfirmed_response');
+          if (current === session) message(translate('command_transmitted', {command: label('command_' + command.toLowerCase(), 'unknown_command')}));
         } catch (error) {
-          if (current === session) message('Command outcome uncertain or rejected. No automatic retry.');
+          if (current === session) message(translate('command_uncertain'));
         }
         const next = await session.request('/state');
         if (current === session) renderState(next);
       }));
       byId('authenticated').hidden = false;
-      byId('connection').textContent = 'Connected';
+      byId('connection').textContent = translate('connected');
       session.busy = false;
       lock(false);
       schedule(session);
     } catch (error) {
-      if (current === session) { disconnect(); message(error.message); }
+      if (current === session) { disconnect(); message(errorMessage(error)); }
     }
   }
   function diagnostics() {

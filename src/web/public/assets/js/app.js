@@ -1,3 +1,4 @@
+import {translate, errorMessage, InterfaceError} from './language.js';
 import {createSession} from './session.js';
 import {byId, message} from './ui.js';
 
@@ -8,7 +9,7 @@ async function initialize() {
       requestTimeoutMs: Number(data.requestTimeoutMs)};
     if (!options.apiBase || !Number.isSafeInteger(options.pollMs) || options.pollMs <= 0 ||
         !Number.isSafeInteger(options.requestTimeoutMs) || options.requestTimeoutMs <= 0)
-      throw new Error('Invalid interface parameters');
+      throw new InterfaceError('invalid_interface');
     const session = createSession(options);
     const input = byId('token');
     byId('access').addEventListener('submit', event => {
@@ -17,12 +18,12 @@ async function initialize() {
       input.value = '';
       session.connect(token);
     });
-    byId('disconnect').addEventListener('click', () => { session.disconnect(); message('Disconnected'); });
+    byId('disconnect').addEventListener('click', () => { session.disconnect(); message(translate('disconnected')); });
     byId('diagnostics').addEventListener('click', session.diagnostics);
     input.disabled = false;
     byId('connect').disabled = false;
   } catch (error) {
-    message(error.message);
+    message(errorMessage(error));
   }
 }
 initialize();

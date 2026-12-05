@@ -39,6 +39,37 @@
 </div>
 <p id="message" role="status" aria-live="polite"></p>
 </main>
+<template id="interface-messages">
+<span data-key="disconnected">{{lang.disconnected}}</span>
+<span data-key="connecting">{{lang.connecting}}</span>
+<span data-key="connected">{{lang.connected}}</span>
+<span data-key="invalid_interface">{{lang.invalid_interface}}</span>
+<span data-key="request_rejected">{{lang.request_rejected}}</span>
+<span data-key="request_failed">{{lang.request_failed}}</span>
+<span data-key="invalid_state">{{lang.invalid_state}}</span>
+<span data-key="invalid_capabilities">{{lang.invalid_capabilities}}</span>
+<span data-key="unconfirmed_response">{{lang.unconfirmed_response}}</span>
+<span data-key="command_transmitted">{{lang.command_transmitted}}</span>
+<span data-key="command_uncertain">{{lang.command_uncertain}}</span>
+<span data-key="state_state">{{lang.state_state}}</span>
+<span data-key="state_requested">{{lang.state_requested}}</span>
+<span data-key="state_transmitted">{{lang.state_transmitted}}</span>
+<span data-key="state_heating">{{lang.state_heating}}</span>
+<span data-key="state_unknown">{{lang.state_unknown}}</span>
+<span data-key="state_on">{{lang.state_on}}</span>
+<span data-key="state_off">{{lang.state_off}}</span>
+<span data-key="command_on">{{lang.command_on}}</span>
+<span data-key="command_off">{{lang.command_off}}</span>
+<span data-key="command_flame">{{lang.command_flame}}</span>
+<span data-key="command_sound">{{lang.command_sound}}</span>
+<span data-key="command_left">{{lang.command_left}}</span>
+<span data-key="command_right">{{lang.command_right}}</span>
+<span data-key="command_plus">{{lang.command_plus}}</span>
+<span data-key="command_minus">{{lang.command_minus}}</span>
+<span data-key="unknown_field">{{lang.unknown_field}}</span>
+<span data-key="unknown_value">{{lang.unknown_value}}</span>
+<span data-key="unknown_command">{{lang.unknown_command}}</span>
+</template>
 <script type="module" src="/assets/js/app.js"></script>
 </body>
 </html>
