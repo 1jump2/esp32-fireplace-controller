@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstring>
 #include "config/provisioning.h"
+#include "config/recovery.h"
 #include "profiles/profiles.h"
 #include "diagnostics/diagnostics.h"
 #include "network/wifi/wifi.h"
@@ -46,6 +47,17 @@ void setup() {
   if (!configLoaded || !credentialsLoaded || status == Provisioning::Status::StorageError) {
     Serial.println("[Setup] Storage unavailable or invalid; control disabled");
     return;
+  }
+  if (status == Provisioning::Status::Complete) {
+    const auto recovery = Recovery::checkAtBoot(config);
+    if (recovery == Recovery::Result::StorageError) {
+      Serial.println("[Recovery] Storage failure; control disabled");
+      return;
+    }
+    if (recovery == Recovery::Result::Requested) {
+      setupActive = Provisioning::begin(config, credentials);
+      return;
+    }
   }
   if (status == Provisioning::Status::Unconfigured) {
     setupActive = Provisioning::begin(config, credentials);

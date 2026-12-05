@@ -11,6 +11,14 @@ Provisioning::Status Provisioning::status() {
   p.end();
   return complete ? Status::Complete : Status::Unconfigured;
 }
+bool Provisioning::requestRecovery() {
+  if (status() != Status::Complete) return false;
+  Preferences p;
+  if (!p.begin(storageNamespace, false)) return false;
+  const bool ok = p.putBool(completionKey, false) == sizeof(bool);
+  p.end();
+  return ok;
+}
 bool Provisioning::complete(const Config& config, const Credentials& credentials) {
   if (status() != Status::Unconfigured || !validateConfig(config) ||
       credentials.wifiSsid.isEmpty() || !AuthPolicy::validToken(credentials.httpToken)) return false;
