@@ -1,5 +1,5 @@
 #pragma once
-#include <Arduino.h>
+#include <WebServer.h>
 namespace Web {
-String page();
+void registerRoutes(WebServer& server);
 }

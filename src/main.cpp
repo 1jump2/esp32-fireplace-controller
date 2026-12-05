@@ -9,7 +9,6 @@
 #include "network/wifi/wifi.h"
 #include "network/mqtt/mqtt.h"
 #include "network/http/http.h"
-#include "web/web.h"
 #include "HardwareSerial.h"
 
 using namespace CC1101;
@@ -48,7 +47,7 @@ void setup() {
   }
   Wifi::begin(config, credentials);
 
-  Http::begin(config, credentials, Web::page);
+  Http::begin(config, credentials);
 
   if (!config.mqttHost.length() && strlen(MQTT_HOST)) {
     config.mqttHost = MQTT_HOST;

@@ -1,4 +1,5 @@
 #include "http.h"
+#include "../../web/web.h"
 #include "../../core/controller.h"
 #include "../../state/state.h"
 #include "../../profiles/profiles.h"
@@ -9,7 +10,6 @@
 namespace {
 std::unique_ptr<WebServer> server;
 String token;
-Http::PageHandler renderPage = nullptr;
 constexpr char api[] = "/api/v1";
 void send(int status, const String& body) {
   server->sendHeader("Cache-Control", "no-store");
@@ -63,20 +63,12 @@ void command() {
   send(200, String("{\"command\":\"") + commandName(cmd) + "\",\"transmitted\":true}");
 }
 }
-void Http::begin(const Config& config, const Credentials& credentials, PageHandler page) {
+void Http::begin(const Config& config, const Credentials& credentials) {
   token = credentials.httpToken;
-  renderPage = page;
   server.reset(new WebServer(config.httpPort));
   const char* headers[] = {"Authorization", "Content-Type"};
   server->collectHeaders(headers, 2);
-  server->on("/", HTTP_GET, [] {
-    server->sendHeader("Cache-Control", "no-store");
-    server->sendHeader("X-Content-Type-Options", "nosniff");
-    server->sendHeader("X-Frame-Options", "DENY");
-    server->sendHeader("Referrer-Policy", "no-referrer");
-    if (renderPage) server->send(200, "text/html", renderPage());
-    else error(404, "not_found");
-  });
+  Web::registerRoutes(*server);
   server->on(String(api) + "/state", HTTP_GET, state);
   server->on(String(api) + "/capabilities", HTTP_GET, capabilities);
   server->on(String(api) + "/diagnostics", HTTP_GET, [] {

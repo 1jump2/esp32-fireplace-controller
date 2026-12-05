@@ -4,7 +4,6 @@
 #include <WebServer.h>
 
 namespace Http {
-using PageHandler = String (*)();
-void begin(const Config& config, const Credentials& credentials, PageHandler page);
+void begin(const Config& config, const Credentials& credentials);
 void tick();
 }

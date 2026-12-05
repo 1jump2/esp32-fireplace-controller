@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fireplace Controller</title>
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<h1>Fireplace Controller</h1>
+<section>
+<h2>Access</h2>
+<form id="access">
+<label for="token">API access token</label>
+<input id="token" type="password" autocomplete="off" required minlength="32">
+<button type="submit">Connect</button>
+<button type="button" id="disconnect">Disconnect</button>
+</form>
+<small>Use only on a trusted isolated network. This connection is not encrypted.</small>
+</section>
+<section>
+<h2>Appliance state</h2>
+<dl>
+<dt>Observed power</dt><dd id="state">UNKNOWN</dd>
+<dt>Requested power</dt><dd id="requested">UNKNOWN</dd>
+<dt>Last transmitted power</dt><dd id="transmitted">UNKNOWN</dd>
+<dt>Heating</dt><dd id="heating">UNKNOWN</dd>
+</dl>
+<small>Radio transmission is not confirmation of appliance operation.</small>
+</section>
+<section>
+<h2>Controls</h2>
+<div id="controls">Connect to load supported commands.</div>
+<p id="message" role="status" aria-live="polite"></p>
+</section>
+<section>
+<h2>Diagnostics</h2>
+<button id="diagnostics" disabled>Refresh diagnostics</button>
+<pre id="details"></pre>
+</section>
+<script src="/assets/app.js" defer></script>
+</body>
+</html>
