@@ -5,7 +5,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <esp_task_wdt.h>
 #include <WebServer.h>
 #include <secrets.h>
 #include <mqtt.h>
@@ -13,15 +12,15 @@
 #include "core/controller.h"
 #include "state/state.h"
 #include "diagnostics/diagnostics.h"
+#include "network/wifi/wifi.h"
 #include "HardwareSerial.h"
 
 using namespace CC1101;
 
 // ------------ USER CONFIG ------------
 
-// Reboot options
-unsigned long last_reboot = 0;
-const unsigned long REBOOT_INTERVAL = 43200000;  // 12 hours
+Config config;
+Credentials credentials;
 
 // MQTT broker
 bool mqtt_enabled = false;
@@ -42,30 +41,6 @@ void publish_state(const char* state) {
   Serial.print(F("[MQTT] Publishing state: "));
   Serial.println(state);
   mqttClient.publish(MQTT_STATE_TOPIC, state, true);  // retained
-}
-
-void connect_wifi() {
-  Serial.print(F("[WiFi] Connecting to "));
-  Serial.println(WIFI_SSID);
-
-  WiFi.mode(WIFI_STA);
-  Serial.println("SSID: ");
-  Serial.println(WIFI_SSID);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-
-  int tries = 0;
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-    Serial.print('.');
-    if (++tries > 60) {
-      Serial.println(F("\n[WiFi] Failed to connect, rebooting..."));
-      ESP.restart();
-    }
-  }
-
-  Serial.println();
-  Serial.print(F("[WiFi] Connected, IP: "));
-  Serial.println(WiFi.localIP());
 }
 
 // HA MQTT Discovery payload for a single switch
@@ -251,10 +226,14 @@ void setup() {
   delay(1000);
   Serial.println(F("\n=== ESP32 Fireplace Controller ==="));
 
-  // Start reboot watchdog
-  last_reboot = millis();
-
-  connect_wifi();
+  if (!loadConfig(config)) Serial.println("[Config] Using defaults");
+  if (!loadCredentials(credentials)) Serial.println("[Config] Credentials unavailable");
+  // Temporary compatibility with existing local secrets.h installations.
+  if (!credentials.wifiSsid.length() && strlen(WIFI_SSID)) {
+    credentials.wifiSsid = WIFI_SSID;
+    credentials.wifiPassword = WIFI_PASSWORD;
+  }
+  Wifi::begin(config, credentials);
 
   // Web server routes
   server.on("/", HTTP_GET, handleRoot);
@@ -276,7 +255,6 @@ void setup() {
 
   if (mqtt_enabled) {
     mqttClient.setCallback(mqtt_callback);
-    connect_mqtt();
   }
   if (!Rf::begin(activeProfile().radio)) {
     Serial.println(F("[RF] Initialisation failed"));
@@ -286,15 +264,13 @@ void setup() {
 }
 
 void loop() {
-  if (WiFi.status() != WL_CONNECTED) {
-    connect_wifi();
-  }
+  Wifi::tick();
 
-  if (mqtt_enabled && !mqttClient.connected()) {
+  if (Wifi::connected() && mqtt_enabled && !mqttClient.connected()) {
     connect_mqtt();
   }
 
-  if (mqtt_enabled && mqttClient.connected()) {
+  if (Wifi::connected() && mqtt_enabled && mqttClient.connected()) {
     mqttClient.loop();
   }
 
@@ -304,11 +280,6 @@ void loop() {
     if (Serial.read() == '?') Diagnostics::print();
   }
 
-  // Check last reboot
-  if (millis() - last_reboot > REBOOT_INTERVAL) {
-    Serial.println("[SYS] Rebooting (12-hour scheduled reset)");
-    delay(100);
-    esp_restart();
-  }
+
 }
 

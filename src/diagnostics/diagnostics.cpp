@@ -1,4 +1,5 @@
 #include "diagnostics.h"
+#include "../network/wifi/wifi.h"
 #include "../profiles/profiles.h"
 #include "../state/state.h"
 
@@ -38,6 +39,7 @@ String Diagnostics::snapshot() {
   json += profile.id;
   json += "\",\"radio_ready\":";
   json += Rf::ready() ? "true" : "false";
+  json += ",\"wifi_status\":\""; json += Wifi::status(); json += "\"";
   json += ",\"frequency_mhz\":";
   json += String(profile.radio.freq_mhz, 3);
   json += ",\"uptime_ms\":";
