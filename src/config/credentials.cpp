@@ -21,6 +21,7 @@ bool loadCredentials(Credentials& credentials) {
   c.wifiPassword = p.getString("wifi_password", "");
   c.mqttUsername = p.getString("mqtt_user", "");
   c.mqttPassword = p.getString("mqtt_password", "");
+  c.httpToken = p.getString("http_token", "");
   p.end();
   credentials = c;
   return true;
@@ -28,7 +29,8 @@ bool loadCredentials(Credentials& credentials) {
 
 bool saveCredentials(const Credentials& c) {
   if (c.wifiSsid.length() > 32 || c.wifiPassword.length() > 64 ||
-      c.mqttUsername.length() > 256 || c.mqttPassword.length() > 256) return false;
+      c.mqttUsername.length() > 256 || c.mqttPassword.length() > 256 ||
+      (c.httpToken.length() && (c.httpToken.length() < 32 || c.httpToken.length() > 128))) return false;
   Preferences p;
   if (!p.begin(storageNamespace, false)) return false;
   // Individual writes are not transactional.
@@ -36,6 +38,7 @@ bool saveCredentials(const Credentials& c) {
   ok = writeString(p, "wifi_password", c.wifiPassword) && ok;
   ok = writeString(p, "mqtt_user", c.mqttUsername) && ok;
   ok = writeString(p, "mqtt_password", c.mqttPassword) && ok;
+  ok = writeString(p, "http_token", c.httpToken) && ok;
   p.end();
   return ok;
 }

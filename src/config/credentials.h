@@ -7,6 +7,7 @@ struct Credentials {
   String wifiPassword;
   String mqttUsername;
   String mqttPassword;
+  String httpToken;
 };
 
 bool loadCredentials(Credentials& credentials);

@@ -4,7 +4,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <WebServer.h>
 #include <secrets.h>
 #include "profiles/profiles.h"
 #include "core/controller.h"
@@ -12,6 +11,7 @@
 #include "diagnostics/diagnostics.h"
 #include "network/wifi/wifi.h"
 #include "network/mqtt/mqtt.h"
+#include "network/http/http.h"
 #include "HardwareSerial.h"
 
 using namespace CC1101;
@@ -21,7 +21,6 @@ using namespace CC1101;
 Config config;
 Credentials credentials;
 
-WebServer server(80);
 
 // -------------------- WEB SERVER HANDLERS --------------------
 
@@ -84,31 +83,6 @@ String html_page() {
   return html;
 }
 
-void handleRoot() {
-  server.send(200, "text/html", html_page());
-}
-
-void handleCommand(Command command) {
-  const auto result = Controller::execute(command);
-  if (!result.ok()) {
-    server.send(result.error == CommandError::Unsupported ? 400 : 503,
-                "application/json", "{\"error\":\"command_failed\"}");
-    return;
-  }
-  Mqtt::publishState();
-  server.send(200, "application/json",
-              String("{\"result\":\"") + commandName(command) + "\",\"transmitted\":true}");
-}
-
-void handleState() {
-  const auto& state = State::current();
-  String json = String("{\"state\":\"") + State::name(state.observed)
-      + "\",\"requested\":\"" + State::name(state.requested)
-      + "\",\"transmitted\":\"" + State::name(state.transmitted)
-      + "\",\"heating\":\"" + State::name(state.heating) + "\"}";
-  server.send(200, "application/json", json);
-}
-
 bool decode_irange_remote(const uint8_t* data, size_t len, char* out, size_t out_len) {
   (void)data; (void)len;
   if (out && out_len) out[0] = '\0';
@@ -137,19 +111,7 @@ void setup() {
   }
   Wifi::begin(config, credentials);
 
-  // Web server routes
-  server.on("/", HTTP_GET, handleRoot);
-  server.on("/on", HTTP_GET, [] { handleCommand(Command::On); });
-  server.on("/off", HTTP_GET, [] { handleCommand(Command::Off); });
-  server.on("/flame", HTTP_GET, [] { handleCommand(Command::Flame); });
-  server.on("/sound", HTTP_GET, [] { handleCommand(Command::Sound); });
-  server.on("/left", HTTP_GET, [] { handleCommand(Command::Left); });
-  server.on("/right", HTTP_GET, [] { handleCommand(Command::Right); });
-  server.on("/plus", HTTP_GET, [] { handleCommand(Command::Plus); });
-  server.on("/minus", HTTP_GET, [] { handleCommand(Command::Minus); });
-  server.on("/state", HTTP_GET, handleState);
-  server.begin();
-  Serial.println(F("[HTTP] Web server started on port 80."));
+  Http::begin(config, credentials, html_page);
 
   if (!config.mqttHost.length() && strlen(MQTT_HOST)) {
     config.mqttHost = MQTT_HOST;
@@ -169,7 +131,7 @@ void loop() {
 
   Mqtt::tick();
 
-  server.handleClient();
+  Http::tick();
   // Local USB serial diagnostics; no RF transmission is triggered.
   while (Serial.available() > 0) {
     if (Serial.read() == '?') Diagnostics::print();
