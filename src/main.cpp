@@ -10,15 +10,8 @@
 #include <Preferences.h>
 #include <secrets.h>
 #include <mqtt.h>
-#include <profiles.h>
+#include "profiles/profiles.h"
 #include "HardwareSerial.h"
-#if defined(REMOTE_PROFILE_IRANGE)
-  #include "irange_payloads.h"
-#elif defined(REMOTE_PROFILE_NON_IRANGE)
-  #include "non_irange_payloads.h"
-#else
-  #error "Select a payload profile"
-#endif
 
 using namespace CC1101;
 
@@ -34,18 +27,6 @@ const uint16_t MQTT_PORT   = 1883;
 const char* MQTT_CLIENT_ID = "esp32_fireplace_1";
 const unsigned int MQTT_MAX_RETRIES = 5;
 
-// ------------ RADIO PINS / INSTANCE ------------
-
-// ESP32 VSPI: SCK=18, MISO=19, MOSI=23
-static constexpr uint8_t PIN_CS   = 5;
-static constexpr uint8_t PIN_CLK  = 18;
-static constexpr uint8_t PIN_MISO = 19;
-static constexpr uint8_t PIN_MOSI = 23;
-static constexpr uint8_t PIN_GDO0 = 21;  // GDO0 pin
-
-// Radio(cs, clk, miso, mosi, gd0, gd2)
-Radio radio(PIN_CS, PIN_CLK, PIN_MISO, PIN_MOSI, PIN_GDO0);
-
 bool fireplace_state_on = false;
 
 // -------------------- NETWORK OBJECTS --------------------
@@ -60,106 +41,21 @@ static constexpr char PREF_KEY_STATE[] = "state";
 
 // -------------------- HELPERS --------------------
 
-static inline bool hasFeature(uint32_t feat) {
-  return (ACTIVE_PROFILE.features & feat) != 0;
+static bool hasCommand(Command command) {
+  return findCommand(activeProfile(), command) != nullptr;
 }
-
-void configure_radio_for_fireplace(const RadioConfig& cfg) {
-  Serial.println(F("[RF] Configuring CC1101 for fireplace..."));
-
-  Status s;
-
-  radio.setModulation(cfg.modulation);
-
-  s = radio.setFrequency(cfg.freq_mhz);        // MHz
-  Serial.print(F("[RF] setFrequency: ")); Serial.println(s);
-
-  s = radio.setFrequencyDeviation(20.0);  // kHz
-  Serial.print(F("[RF] setFreqDev: ")); Serial.println(s);
-
-  s = radio.setDataRate(cfg.datarate_kbaud);            // kBaud (≈ 50 µs/bit)
-  Serial.print(F("[RF] setDataRate: ")); Serial.println(s);
-
-  s = radio.setRxBandwidth(cfg.rx_bw_khz);         // kHz
-  Serial.print(F("[RF] setRxBW: ")); Serial.println(s);
-
-  // Power (dBm)
-  radio.setOutputPower(10);
-
-  // Packet settings – fixed length, no CRC/whitening/etc.
-  // radio.setPacketLengthMode(PKT_LEN_MODE_FIXED, sizeof(on_payload));
-  radio.setAddressFilteringMode(ADDR_FILTER_MODE_NONE);
-  radio.setPreambleLength(64);            // bits
-  radio.setSyncWord(0xA55A);              // arbitrary sync word
-  radio.setSyncMode(SYNC_MODE_16_16);
-
-  radio.setCrc(false);
-  radio.setDataWhitening(false);
-  radio.setManchester(false);
-  radio.setFEC(false);
-
-  Serial.println(F("[RF] CC1101 configured."));
+static bool sendCommand(Command command) {
+  const auto* payload = findCommand(activeProfile(), command);
+  return payload && Rf::transmit(payload->bytes, payload->length).ok();
 }
-
-void send_on_btn_payload() {
-  radio.setPacketLengthMode(PKT_LEN_MODE_FIXED, sizeof(on_payload));
-  Serial.println(F("[RF] Sending ON payload..."));
-  Status tx = radio.transmit(on_payload, sizeof(on_payload));
-  Serial.print(F("[RF] TX ON status: ")); Serial.println(tx);
-}
-
-void send_off_btn_payload() {
-  radio.setPacketLengthMode(PKT_LEN_MODE_FIXED, sizeof(off_payload));
-  if (sizeof(off_payload) == 0) {
-    Serial.println(F("[RF] OFF payload is empty – no RF sent."));
-    return;
-  }
-  Serial.println(F("[RF] Sending OFF payload..."));
-  Status tx = radio.transmit(off_payload, sizeof(off_payload));
-  Serial.print(F("[RF] TX OFF status: ")); Serial.println(tx);
-}
-
-void send_flame_effect_btn_payload() {
-  radio.setPacketLengthMode(PKT_LEN_MODE_FIXED, sizeof(flame_effect_btn));
-  Serial.println(F("[RF] Sending FLAME_EFT payload..."));
-  Status tx = radio.transmit(flame_effect_btn, sizeof(flame_effect_btn));
-  Serial.print(F("[RF] TX ON status: ")); Serial.println(tx);
-}
-
-void send_sound_btn_payload() {
-  radio.setPacketLengthMode(PKT_LEN_MODE_FIXED, sizeof(sound_btn));
-  Serial.println(F("[RF] Sending SND_BTN payload..."));
-  Status tx = radio.transmit(sound_btn, sizeof(sound_btn));
-  Serial.print(F("[RF] TX ON status: ")); Serial.println(tx);
-}
-
-void send_left_btn_payload() {
-  radio.setPacketLengthMode(PKT_LEN_MODE_FIXED, sizeof(left_btn));
-  Serial.println(F("[RF] Sending LFT_BTN payload..."));
-  Status tx = radio.transmit(left_btn, sizeof(left_btn));
-  Serial.print(F("[RF] TX ON status: ")); Serial.println(tx);
-}
-
-void send_right_btn_payload() {
-  radio.setPacketLengthMode(PKT_LEN_MODE_FIXED, sizeof(right_btn));
-  Serial.println(F("[RF] Sending RGT_BTN payload..."));
-  Status tx = radio.transmit(right_btn, sizeof(right_btn));
-  Serial.print(F("[RF] TX ON status: ")); Serial.println(tx);
-}
-
-void send_plus_btn_payload() {
-  radio.setPacketLengthMode(PKT_LEN_MODE_FIXED, sizeof(plus_btn));
-  Serial.println(F("[RF] Sending PLUS_BTN payload..."));
-  Status tx = radio.transmit(plus_btn, sizeof(plus_btn));
-  Serial.print(F("[RF] TX ON status: ")); Serial.println(tx);
-}
-
-void send_minus_btn_payload() {
-  radio.setPacketLengthMode(PKT_LEN_MODE_FIXED, sizeof(minus_btn));
-  Serial.println(F("[RF] Sending MINUS_BTN payload..."));
-  Status tx = radio.transmit(minus_btn, sizeof(minus_btn));
-  Serial.print(F("[RF] TX ON status: ")); Serial.println(tx);
-}
+bool send_on_btn_payload() { return sendCommand(Command::On); }
+bool send_off_btn_payload() { return sendCommand(Command::Off); }
+bool send_flame_effect_btn_payload() { return sendCommand(Command::Flame); }
+bool send_sound_btn_payload() { return sendCommand(Command::Sound); }
+bool send_left_btn_payload() { return sendCommand(Command::Left); }
+bool send_right_btn_payload() { return sendCommand(Command::Right); }
+bool send_plus_btn_payload() { return sendCommand(Command::Plus); }
+bool send_minus_btn_payload() { return sendCommand(Command::Minus); }
 
 void publish_state(const char* state) {
   Serial.print(F("[MQTT] Publishing state: "));
@@ -207,7 +103,7 @@ void publish_ha_discovery() {
   mqttClient.publish(HA_DISCOVERY_PLUS_TOPIC , plus_payload_discovery, true);
   mqttClient.publish(HA_DISCOVERY_MINUS_TOPIC , minus_payload_discovery, true);
 
-  if (hasFeature(FEAT_SOUND)) {
+  if (hasCommand(Command::Sound)) {
     mqttClient.publish(HA_DISCOVERY_MINUS_TOPIC , sound_payload_discovery, true);
   }
 
@@ -265,11 +161,9 @@ void mqtt_callback(char* topic, byte* payload, unsigned int length) {
 
   if (topicStr == MQTT_CMND_TOPIC) {
     if (msg == "ON") {
-      send_on_btn_payload();
-      persist_and_publish_state(true);
+      if (send_on_btn_payload()) persist_and_publish_state(true);
     } else if (msg == "OFF") {
-      send_off_btn_payload();
-      persist_and_publish_state(false);
+      if (send_off_btn_payload()) persist_and_publish_state(false);
     } else if (msg == "FLAME") {
       send_flame_effect_btn_payload();
     } else if (msg == "SOUND") {
@@ -314,22 +208,22 @@ String html_page() {
 
   // SOUND / FLAME (only include if supported in profilez)
   html += F("<div>");
-  if (hasFeature(FEAT_SOUND)) {
+  if (hasCommand(Command::Sound)) {
     html += F("<button class='sound' onclick=\"fetch('/sound')\">SOUND</button>");
   }
-  if (hasFeature(FEAT_FLAME)) {
+  if (hasCommand(Command::Flame)) {
     html += F("<button class='flame' onclick=\"fetch('/flame')\">FLAME</button>");
   }
   html += F("</div>");
 
   html += F("<div>");
-  if (hasFeature(FEAT_LEFT))  html += F("<button class='left' onclick=\"fetch('/left')\">LEFT</button>");
-  if (hasFeature(FEAT_RIGHT)) html += F("<button class='right' onclick=\"fetch('/right')\">RIGHT</button>");
+  if (hasCommand(Command::Left))  html += F("<button class='left' onclick=\"fetch('/left')\">LEFT</button>");
+  if (hasCommand(Command::Right)) html += F("<button class='right' onclick=\"fetch('/right')\">RIGHT</button>");
   html += F("</div>");
 
   html += F("<div>");
-  if (hasFeature(FEAT_PLUS))  html += F("<button class='plus' onclick=\"fetch('/plus')\">PLUS</button>");
-  if (hasFeature(FEAT_MINUS)) html += F("<button class='minus' onclick=\"fetch('/minus')\">MINUS</button>");
+  if (hasCommand(Command::Plus))  html += F("<button class='plus' onclick=\"fetch('/plus')\">PLUS</button>");
+  if (hasCommand(Command::Minus)) html += F("<button class='minus' onclick=\"fetch('/minus')\">MINUS</button>");
   html += F("</div>");
 
   html += F(
@@ -354,44 +248,44 @@ void handleRoot() {
 }
 
 void handleOn() {
-  send_on_btn_payload();
+  if (!send_on_btn_payload()) { server.send(503, "application/json", "{\"error\":\"command_failed\"}"); return; }
   persist_and_publish_state(true);
   server.send(200, "application/json", "{\"result\":\"ON\"}");
 }
 
 void handleOff() {
-  send_off_btn_payload();
+  if (!send_off_btn_payload()) { server.send(503, "application/json", "{\"error\":\"command_failed\"}"); return; }
   persist_and_publish_state(false);
   server.send(200, "application/json", "{\"result\":\"OFF\"}");
 }
 
 void handleFlame() {
-  send_flame_effect_btn_payload();
+  if (!send_flame_effect_btn_payload()) { server.send(503, "application/json", "{\"error\":\"command_failed\"}"); return; }
   server.send(200, "application/json", "{\"result\":\"FLAME\"}");
 }
 
 void handleSound() {
-  send_sound_btn_payload();
+  if (!send_sound_btn_payload()) { server.send(503, "application/json", "{\"error\":\"command_failed\"}"); return; }
   server.send(200, "application/json", "{\"result\":\"SOUND\"}");
 }
 
 void handleLeft() {
-  send_left_btn_payload();
+  if (!send_left_btn_payload()) { server.send(503, "application/json", "{\"error\":\"command_failed\"}"); return; }
   server.send(200, "application/json", "{\"result\":\"LEFT\"}");
 }
 
 void handleRight() {
-  send_right_btn_payload();
+  if (!send_right_btn_payload()) { server.send(503, "application/json", "{\"error\":\"command_failed\"}"); return; }
   server.send(200, "application/json", "{\"result\":\"RIGHT\"}");
 }
 
 void handlePlus() {
-  send_plus_btn_payload();
+  if (!send_plus_btn_payload()) { server.send(503, "application/json", "{\"error\":\"command_failed\"}"); return; }
   server.send(200, "application/json", "{\"result\":\"PLUS\"}");
 }
 
 void handleMinus() {
-  send_minus_btn_payload();
+  if (!send_minus_btn_payload()) { server.send(503, "application/json", "{\"error\":\"command_failed\"}"); return; }
   server.send(200, "application/json", "{\"result\":\"MINUS\"}");
 }
 
@@ -452,19 +346,10 @@ void setup() {
     mqttClient.setCallback(mqtt_callback);
     connect_mqtt();
   }
-  // Init radio *after* WiFi is stable
-  Status st = radio.begin();
-  Serial.print(F("[RF] radio.begin() = "));
-  Serial.println(st);
-  if (st == STATUS_CHIP_NOT_FOUND) {
-    Serial.println(F("[RF] ERROR: CC1101 chip not found!"));
-    while (true) { delay(1000); }
+  if (!Rf::begin(activeProfile().radio)) {
+    Serial.println(F("[RF] Initialisation failed"));
   }
-
-  configure_radio_for_fireplace(ACTIVE_PROFILE.radio);
-  Serial.println("Using Profile: "); Serial.print(ACTIVE_PROFILE.name);
-
-  }
+  Serial.println(activeProfile().name);
 }
 
 void loop() {
