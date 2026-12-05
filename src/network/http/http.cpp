@@ -68,7 +68,7 @@ void Http::begin(const Config& config, const Credentials& credentials) {
   server.reset(new WebServer(config.httpPort));
   const char* headers[] = {"Authorization", "Content-Type"};
   server->collectHeaders(headers, 2);
-  Web::registerRoutes(*server, {config.deviceName, api, config.webPollMs,
+  Web::registerRoutes(*server, {config.deviceName, config.webLanguage, api, config.webPollMs,
     config.webRequestTimeoutMs, AuthPolicy::minTokenLength, AuthPolicy::maxTokenLength});
   server->on(String(api) + "/state", HTTP_GET, state);
   server->on(String(api) + "/capabilities", HTTP_GET, capabilities);

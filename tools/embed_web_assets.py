@@ -37,3 +37,45 @@ content = "".join(parts)
 if not header.exists() or header.read_text(encoding="utf-8") != content:
     header.write_text(content, encoding="utf-8")
 env.Append(CPPPATH=[str(output)])
+
+# Discover private language catalogues and validate template coverage.
+import re
+required = set(re.findall(r"\{\{lang\.([a-z_]+)\}\}", template.read_text(encoding="utf-8")))
+required.add("page_unavailable")
+required.discard("locale")
+def unique_pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate language key: {key}")
+        result[key] = value
+    return result
+
+def cpp_string(value):
+    return '"' + ''.join(f"\\{byte:03o}" for byte in value.encode("utf-8")) + '"'
+
+language_parts = ['#pragma once\n#include "template.h"\nnamespace WebLanguages {\n']
+catalogues = []
+for path in sorted((source.parent / "languages").glob("*.json")):
+    locale = path.stem
+    if not re.fullmatch(r"[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", locale):
+        raise ValueError(f"Invalid locale: {locale}")
+    values = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_pairs)
+    if not isinstance(values, dict) or set(values) != required or any(
+        not isinstance(v, str) or not v or "\x00" in v for v in values.values()
+    ):
+        raise ValueError(f"Invalid or incomplete language catalogue: {path}")
+    name = f"catalogue_{len(catalogues)}"
+    language_parts.append(f"static const Template::Variable {name}[] = {{\n")
+    for key, value in {"locale": locale, **values}.items():
+        language_parts.append(f"  {{{cpp_string('lang.' + key)}, {cpp_string(value)}}},\n")
+    language_parts.append("};\n")
+    catalogues.append(f"  {{{cpp_string(locale)}, {name}, sizeof({name}) / sizeof({name}[0])}},\n")
+if not catalogues:
+    raise ValueError("No language catalogues")
+language_parts.append("struct Catalogue { const char* locale; const Template::Variable* entries; size_t count; };\n")
+language_parts.append("static const Catalogue catalogues[] = {\n" + "".join(catalogues) + "};\n}\n")
+language_header = output / "web_languages.generated.h"
+language_content = "".join(language_parts)
+if not language_header.exists() or language_header.read_text(encoding="utf-8") != language_content:
+    language_header.write_text(language_content, encoding="utf-8")

@@ -3,6 +3,7 @@
 namespace Web {
 struct PageSettings {
   String deviceName;
+  String locale;
   String apiBase;
   uint32_t pollMs;
   uint32_t requestTimeoutMs;

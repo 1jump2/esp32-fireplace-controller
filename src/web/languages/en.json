@@ -1,0 +1,16 @@
+{
+  "disconnected": "Disconnected",
+  "javascript_required": "JavaScript is required to use this interface.",
+  "access": "Access",
+  "access_token": "API access token",
+  "connect": "Connect",
+  "disconnect": "Disconnect",
+  "network_warning": "Use only on a trusted isolated network. This connection is not encrypted.",
+  "appliance_state": "Appliance state",
+  "transmission_warning": "Radio transmission is not confirmation of appliance operation.",
+  "controls": "Controls",
+  "connect_for_commands": "Connect to load supported commands.",
+  "diagnostics": "Diagnostics",
+  "refresh_diagnostics": "Refresh diagnostics",
+  "page_unavailable": "Page unavailable"
+}

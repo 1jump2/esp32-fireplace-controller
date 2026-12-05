@@ -1,7 +1,7 @@
 #include "web.h"
 #include "web_assets.generated.h"
 #include "template.h"
-#include "languages/en.h"
+#include "language.h"
 
 namespace {
 void headers(WebServer& server) {
@@ -24,9 +24,10 @@ void Web::registerRoutes(WebServer& server, const PageSettings& settings) {
       {"min_token_length", String(settings.minTokenLength)}, {"max_token_length", String(settings.maxTokenLength)}
     };
     size_t languageCount = 0;
-    const auto* language = Language::English::variables(languageCount);
+    const auto* language = Language::resolve(settings.locale, languageCount);
     String page;
     headers(server);
+    if (!language) { server.send(503, "text/plain", ""); return; }
     if (!Template::render(reinterpret_cast<const char*>(WebAssets::indexTemplate),
                           variables, sizeof(variables) / sizeof(variables[0]), page, language, languageCount)) {
       String error;
