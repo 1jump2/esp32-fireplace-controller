@@ -70,6 +70,10 @@ void Http::begin(const Config& config, const Credentials& credentials, PageHandl
   const char* headers[] = {"Authorization", "Content-Type"};
   server->collectHeaders(headers, 2);
   server->on("/", HTTP_GET, [] {
+    server->sendHeader("Cache-Control", "no-store");
+    server->sendHeader("X-Content-Type-Options", "nosniff");
+    server->sendHeader("X-Frame-Options", "DENY");
+    server->sendHeader("Referrer-Policy", "no-referrer");
     if (renderPage) server->send(200, "text/html", renderPage());
     else error(404, "not_found");
   });
