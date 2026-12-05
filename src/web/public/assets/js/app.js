@@ -73,3 +73,17 @@ byId('diagnostics').addEventListener('click',async()=>{
     if(session===generation)byId('details').textContent=JSON.stringify(data,null,2);
   }catch(e){if(session===generation)message(e.message);}
 });
+
+async function loadDeviceName(){
+  try{
+    const response=await fetch(api+'/device/name',{cache:'no-store'});
+    if(!response.ok)throw new Error('Device name unavailable');
+    const name=await response.text();
+    document.title=name;
+    byId('device-name').textContent=name;
+  }catch(e){
+    document.title='Device unavailable';
+    byId('device-name').textContent='Device unavailable';
+  }
+}
+loadDeviceName();

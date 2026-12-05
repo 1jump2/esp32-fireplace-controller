@@ -10,6 +10,7 @@
 namespace {
 std::unique_ptr<WebServer> server;
 String token;
+String deviceName;
 constexpr char api[] = "/api/v1";
 void send(int status, const String& body) {
   server->sendHeader("Cache-Control", "no-store");
@@ -65,10 +66,17 @@ void command() {
 }
 void Http::begin(const Config& config, const Credentials& credentials) {
   token = credentials.httpToken;
+  deviceName = config.deviceName;
   server.reset(new WebServer(config.httpPort));
   const char* headers[] = {"Authorization", "Content-Type"};
   server->collectHeaders(headers, 2);
   Web::registerRoutes(*server);
+  // Public display name only; no credentials, identifiers or appliance state.
+  server->on(String(api) + "/device/name", HTTP_GET, [] {
+    server->sendHeader("Cache-Control", "no-store");
+    server->sendHeader("X-Content-Type-Options", "nosniff");
+    server->send(200, "text/plain; charset=utf-8", deviceName);
+  });
   server->on(String(api) + "/state", HTTP_GET, state);
   server->on(String(api) + "/capabilities", HTTP_GET, capabilities);
   server->on(String(api) + "/diagnostics", HTTP_GET, [] {
