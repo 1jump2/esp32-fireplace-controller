@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <secrets.h>
+#include "config/provisioning.h"
 #include "profiles/profiles.h"
 #include "diagnostics/diagnostics.h"
 #include "network/wifi/wifi.h"
@@ -17,6 +17,8 @@ using namespace CC1101;
 
 Config config;
 Credentials credentials;
+bool normalOperation = false;
+bool setupActive = false;
 
 
 bool decode_irange_remote(const uint8_t* data, size_t len, char* out, size_t out_len) {
@@ -38,23 +40,25 @@ void setup() {
   delay(1000);
   Serial.println(F("\n=== ESP32 Fireplace Controller ==="));
 
-  if (!loadConfig(config)) Serial.println("[Config] Using defaults");
-  if (!loadCredentials(credentials)) Serial.println("[Config] Credentials unavailable");
-  // Temporary compatibility with existing local secrets.h installations.
-  if (!credentials.wifiSsid.length() && strlen(WIFI_SSID)) {
-    credentials.wifiSsid = WIFI_SSID;
-    credentials.wifiPassword = WIFI_PASSWORD;
+  const bool configLoaded = loadConfig(config);
+  const bool credentialsLoaded = loadCredentials(credentials);
+  const auto status = Provisioning::status();
+  if (!configLoaded || !credentialsLoaded || status == Provisioning::Status::StorageError) {
+    Serial.println("[Setup] Storage unavailable or invalid; control disabled");
+    return;
+  }
+  if (status == Provisioning::Status::Unconfigured) {
+    setupActive = Provisioning::begin(config, credentials);
+    return;
+  }
+  if (credentials.wifiSsid.isEmpty() || !AuthPolicy::validToken(credentials.httpToken)) {
+    Serial.println("[Setup] Invalid stored credentials; control disabled");
+    return;
   }
   Wifi::begin(config, credentials);
-
   Http::begin(config, credentials);
-
-  if (!config.mqttHost.length() && strlen(MQTT_HOST)) {
-    config.mqttHost = MQTT_HOST;
-    credentials.mqttUsername = MQTT_USER;
-    credentials.mqttPassword = MQTT_PASSWORD;
-  }
   Mqtt::begin(config, credentials);
+  normalOperation = true;
   if (!Rf::begin(activeProfile().radio)) {
     Serial.println(F("[RF] Initialisation failed"));
   }
@@ -63,6 +67,8 @@ void setup() {
 }
 
 void loop() {
+  if (setupActive) { Provisioning::tick(); return; }
+  if (!normalOperation) { delay(100); return; }
   Wifi::tick();
 
   Mqtt::tick();

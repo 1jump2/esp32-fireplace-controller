@@ -40,5 +40,16 @@
   "command_minus": "Decrease",
   "unknown_field": "Other state",
   "unknown_value": "Unrecognised value",
-  "unknown_command": "Unrecognised command"
+  "unknown_command": "Unrecognised command",
+  "setup_title": "Initial setup",
+  "setup_instructions": "Enter your Wi-Fi details. Keep the API token printed in the USB serial console private. Setup will restart the device after verifying the network.",
+  "setup_name": "Device name",
+  "setup_ssid": "Wi-Fi network name",
+  "setup_password": "Wi-Fi password",
+  "setup_language": "Language code",
+  "setup_submit": "Connect and save",
+  "setup_invalid": "Invalid setup details.",
+  "setup_connecting": "Checking Wi-Fi connection. Keep the device powered on.",
+  "setup_failed": "Setup failed. Restart the device and try again.",
+  "setup_success": "Setup complete."
 }

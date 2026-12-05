@@ -15,6 +15,8 @@ entries = []
 template = source.parent / "templates" / "index.html.tpl"
 data = template.read_bytes()
 parts.append("static const uint8_t indexTemplate[] PROGMEM = {" + ", ".join(str(b) for b in data) + ", 0};\n")
+setup_template = source.parent / "templates" / "setup.html.tpl"
+parts.append("static const uint8_t setupTemplate[] PROGMEM = {" + ", ".join(str(b) for b in setup_template.read_bytes()) + ", 0};\n")
 for path in sorted(source.rglob("*")):
     if not path.is_file():
         continue
@@ -41,7 +43,8 @@ env.Append(CPPPATH=[str(output)])
 # Discover private language catalogues and validate template coverage.
 import re
 required = set(re.findall(r"\{\{lang\.([a-z_]+)\}\}", template.read_text(encoding="utf-8")))
-required.add("page_unavailable")
+required.update(re.findall(r"\{\{lang\.([a-z_]+)\}\}", setup_template.read_text(encoding="utf-8")))
+required.update(("page_unavailable", "setup_invalid", "setup_connecting", "setup_failed", "setup_success"))
 required.discard("locale")
 def unique_pairs(pairs):
     result = {}
