@@ -293,35 +293,53 @@ String jsonName(const String& name) {
   }
   return out + "\"";
 }
-void sendLibrary() {
-  String json = String("{\"available\":") + (RfLibrary::ready() ? "true" : "false")
-    + ",\"slot_count\":" + RfLibrary::slotCount() + ",\"max_slots\":" + RfLibrary::maxSlots + ",\"slots\":[";
-  if (RfLibrary::ready()) {
-    bool first = true;
-    for (uint16_t i = 1; i <= RfLibrary::slotCount(); ++i) {
-      const auto slot = RfLibrary::inspect(i);
-      if (!slot.saved && !slot.damaged) continue;
-      if (!first) json += ',';
-      first = false;
-      json += String("{\"slot\":") + i + ",\"saved\":" + (slot.saved ? "true" : "false")
-        + ",\"damaged\":" + (slot.damaged ? "true" : "false")
-        + ",\"name\":" + jsonName(slot.name) + ",\"revision\":" + slot.revision + ",\"count\":" + slot.count
-        + ",\"duration_us\":" + slot.durationUs + "}";
-    }
+struct LibraryJson {
+  String direct, children;
+  bool append(uint16_t slot, uint32_t child, const RfLibrary::Slot& record) {
+    String& list = child ? children : direct;
+    if (list.length() && !list.concat(',')) return false;
+    String row = String("{\"slot\":") + slot + ",\"child\":" + child
+      + ",\"saved\":" + (record.saved ? "true" : "false")
+      + ",\"damaged\":" + (record.damaged ? "true" : "false")
+      + ",\"name\":" + jsonName(record.name) + ",\"revision\":" + record.revision
+      + ",\"count\":" + record.count + ",\"duration_us\":" + record.durationUs + "}";
+    return row.length() && list.concat(row);
   }
-  send(200, json + "]}");
+};
+void sendLibrary() {
+  LibraryJson records;
+  if (RfLibrary::ready() && !RfLibrary::visit([](uint16_t slot, uint32_t child,
+      const RfLibrary::Slot& record, void* context) {
+    return static_cast<LibraryJson*>(context)->append(slot, child, record);
+  }, &records)) { error(503, "library_storage_unavailable"); return; }
+  String json;
+  if (!json.reserve(160 + records.direct.length() + records.children.length())) {
+    error(503, "library_memory"); return;
+  }
+  json = String("{\"available\":") + (RfLibrary::ready() ? "true" : "false")
+    + ",\"slot_count\":" + RfLibrary::slotCount() + ",\"max_slots\":" + RfLibrary::maxSlots
+    + ",\"max_records\":" + RfLibrary::maxRecords + ",\"slots\":[";
+  json += records.direct;
+  json += "],\"children\":[";
+  json += records.children;
+  json += "]}";
+  send(200, json);
 }
 void libraryGet() { if (authorized()) sendLibrary(); }
 void librarySet() {
   if (!authorized()) return;
   if (server->header("Content-Type") != "application/x-www-form-urlencoded") { error(415, "expected_form"); return; }
   const auto action = server->arg("action");
-  const auto expected = action == "expand" ? 1 : action == "save" ? 4 : (action == "rename" || action == "replay") ? 3 : 2;
+  const bool hasChild = server->hasArg("child");
+  const auto expected = (action == "expand" ? 1 : action == "save" || action == "add_child" ? 4 :
+    (action == "rename" || action == "replay") ? 3 : 2) + (hasChild ? 1 : 0);
   if (server->args() != expected || !server->hasArg("action")) { error(400, "invalid_library_request"); return; }
   for (int i = 0; i < server->args(); ++i)
     for (int j = 0; j < i; ++j)
       if (server->argName(i) == server->argName(j)) { error(400, "invalid_library_request"); return; }
-  uint32_t slot = 0, captureId = 0;
+  uint32_t slot = 0, captureId = 0, child = 0;
+  if (hasChild && (action == "expand" || action == "add_child" ||
+      !unsignedField(server->arg("child"), child))) { error(400, "invalid_child"); return; }
   if (action != "expand" && (!unsignedField(server->arg("slot"), slot) || !slot || slot > RfLibrary::maxSlots)) {
     error(400, "invalid_slot"); return;
   }
@@ -332,13 +350,18 @@ void librarySet() {
         (server->arg("replace") != "0" && server->arg("replace") != "1")) {
       error(400, "invalid_library_request"); return;
     }
-    result = RfLibrary::save(slot, captureId, server->arg("replace") == "1");
-  } else if (action == "rename" && server->hasArg("name")) result = RfLibrary::rename(slot, server->arg("name"));
-  else if (action == "clear") result = RfLibrary::clear(slot);
+    result = RfLibrary::save(slot, captureId, server->arg("replace") == "1", child);
+  } else if (action == "add_child") {
+    if (!unsignedField(server->arg("capture_id"), captureId) || !captureId || !server->hasArg("name")) {
+      error(400, "invalid_library_request"); return;
+    }
+    result = RfLibrary::addChild(slot, captureId, server->arg("name"));
+  } else if (action == "rename" && server->hasArg("name")) result = RfLibrary::rename(slot, server->arg("name"), child);
+  else if (action == "clear") result = RfLibrary::clear(slot, child);
   else if (action == "replay") {
     uint32_t revision;
     if (!unsignedField(server->arg("revision"), revision)) { error(400, "invalid_library_request"); return; }
-    result = RfLibrary::replay(slot, revision);
+    result = RfLibrary::replay(slot, revision, child);
   }
   else { error(400, "invalid_library_request"); return; }
   if (action == "replay" && (result.ok() || result.error == RfLibrary::Error::Radio)) recordRawOutcome(result.radio);
@@ -355,7 +378,7 @@ void librarySet() {
     }
     return;
   }
-  if (action == "replay") send(200, String("{\"slot\":") + slot + ",\"transmitted\":true}");
+  if (action == "replay") send(200, String("{\"slot\":") + slot + ",\"child\":" + child + ",\"transmitted\":true}");
   else sendLibrary();
 }
 void captureReplay() {
