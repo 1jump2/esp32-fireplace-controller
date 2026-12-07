@@ -1,0 +1,25 @@
+name: Radio diagnostic
+on:
+  push:
+    branches: [refactor/firmware-foundation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install platformio==6.1.18
+      - run: pio run -e radio_diagnostic
+      - uses: actions/upload-artifact@v4
+        with:
+          name: radio-diagnostic
+          path: |
+            .pio/build/radio_diagnostic/firmware.bin
+            .pio/build/radio_diagnostic/bootloader.bin
+            .pio/build/radio_diagnostic/partitions.bin
+          if-no-files-found: error
