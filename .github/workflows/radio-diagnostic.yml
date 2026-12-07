@@ -18,8 +18,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: radio-diagnostic
-          path: |
-            .pio/build/radio_diagnostic/firmware.bin
-            .pio/build/radio_diagnostic/bootloader.bin
-            .pio/build/radio_diagnostic/partitions.bin
+          path: .pio/build/radio_diagnostic/radio-diagnostic-full.bin
           if-no-files-found: error
