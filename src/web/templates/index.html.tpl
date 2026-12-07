@@ -32,18 +32,36 @@
 
 </section>
 <section>
+<h2>{{lang.library_title}}</h2>
+<p>{{lang.library_hint}}</p>
+<p id="library-status" role="status" aria-live="polite"></p>
+<div id="library-grid"></div>
+<button type="button" id="library-add" disabled>{{lang.library_add}}</button>
+<div id="library-editor" hidden>
+<p id="library-selected" role="status"></p>
+<div class="rf-actions">
+<button type="button" id="library-save" disabled>{{lang.library_save}}</button>
+<button type="button" id="library-cancel">{{lang.library_cancel}}</button>
+</div>
+</div>
+</section>
+<section>
 <h2>{{lang.rf_title}}</h2>
 <p>{{lang.rf_instructions}}</p>
 <button type="button" id="rf-start" disabled>{{lang.rf_start}}</button>
 <button type="button" id="rf-refresh" disabled>{{lang.rf_refresh}}</button>
 <button type="button" id="rf-replay" disabled>{{lang.rf_replay}}</button>
 <p id="rf-status" role="status" aria-live="polite">{{lang.rf_empty}}</p>
-<pre id="rf-details"></pre>
+<details><summary>{{lang.library_pulses}}</summary><pre id="rf-details"></pre></details>
 <details>
 <summary>{{lang.rf_config}}</summary>
 <p>{{lang.rf_config_hint}}</p>
 <form id="rf-config">
 <fieldset id="rf-config-fields" disabled>
+<div class="rf-actions">
+<button type="button" id="rf-defaults">{{lang.rf_defaults}}</button>
+<button type="button" id="rf-diagnostic">{{lang.rf_diagnostic}}</button>
+</div>
 <label for="rf-frequency_mhz">{{lang.rf_field_frequency_mhz}}</label><input id="rf-frequency_mhz" name="frequency_mhz" type="number" step="any" required>
 <label for="rf-datarate_kbaud">{{lang.rf_field_datarate_kbaud}}</label><input id="rf-datarate_kbaud" name="datarate_kbaud" type="number" step="any" required>
 <label for="rf-rx_bw_khz">{{lang.rf_field_rx_bw_khz}}</label><input id="rf-rx_bw_khz" name="rx_bw_khz" type="number" step="any" required>
@@ -61,8 +79,6 @@
 <label for="rf-fixed_window">{{lang.rf_field_fixed_window}}</label><input id="rf-fixed_window" name="fixed_window" type="checkbox">
 <button type="button" id="rf-apply">{{lang.rf_apply}}</button>
 <button type="button" id="rf-save">{{lang.rf_save}}</button>
-<button type="button" id="rf-defaults">{{lang.rf_defaults}}</button>
-<button type="button" id="rf-diagnostic">{{lang.rf_diagnostic}}</button>
 </fieldset>
 </form>
 </details>
@@ -157,6 +173,30 @@
 <span data-key="rf_field_pulse_limit">{{lang.rf_field_pulse_limit}}</span>
 <span data-key="rf_field_auto_threshold">{{lang.rf_field_auto_threshold}}</span>
 <span data-key="rf_field_fixed_window">{{lang.rf_field_fixed_window}}</span>
+<span data-key="library_title">{{lang.library_title}}</span>
+<span data-key="library_hint">{{lang.library_hint}}</span>
+<span data-key="library_add">{{lang.library_add}}</span>
+<span data-key="library_button">{{lang.library_button}}</span>
+<span data-key="library_saved">{{lang.library_saved}}</span>
+<span data-key="library_empty">{{lang.library_empty}}</span>
+<span data-key="library_damaged">{{lang.library_damaged}}</span>
+<span data-key="library_learn">{{lang.library_learn}}</span>
+<span data-key="library_relearn">{{lang.library_relearn}}</span>
+<span data-key="library_save">{{lang.library_save}}</span>
+<span data-key="library_rename">{{lang.library_rename}}</span>
+<span data-key="library_clear">{{lang.library_clear}}</span>
+<span data-key="library_unavailable">{{lang.library_unavailable}}</span>
+<span data-key="library_learning">{{lang.library_learning}}</span>
+<span data-key="library_capture_ready">{{lang.library_capture_ready}}</span>
+<span data-key="library_capture_failed">{{lang.library_capture_failed}}</span>
+<span data-key="library_saved_message">{{lang.library_saved_message}}</span>
+<span data-key="library_name_prompt">{{lang.library_name_prompt}}</span>
+<span data-key="library_clear_confirm">{{lang.library_clear_confirm}}</span>
+<span data-key="library_replace_confirm">{{lang.library_replace_confirm}}</span>
+<span data-key="library_replay_confirm">{{lang.library_replay_confirm}}</span>
+<span data-key="library_invalid">{{lang.library_invalid}}</span>
+<span data-key="library_pulses">{{lang.library_pulses}}</span>
+<span data-key="library_cancel">{{lang.library_cancel}}</span>
 </template>
 <script type="module" src="/assets/js/app.js"></script>
 </body>

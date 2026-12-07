@@ -90,26 +90,26 @@ bool applyRadio(const RadioConfig& cfg) {
     radio.setDataRate(cfg.datarate_kbaud) == STATUS_OK &&
     radio.setRxBandwidth(cfg.rx_bw_khz) == STATUS_OK;
 }
-RadioConfig rawRadio() {
+RadioConfig rawRadio(const Rf::RawConfig& settings) {
   auto cfg = activeConfig;
-  cfg.freq_mhz = raw.frequencyMhz;
-  cfg.datarate_kbaud = raw.dataRateKbaud;
-  cfg.rx_bw_khz = raw.bandwidthKhz;
-  cfg.deviation_khz = raw.deviationKhz;
-  cfg.power_dbm = raw.powerDbm;
+  cfg.freq_mhz = settings.frequencyMhz;
+  cfg.datarate_kbaud = settings.dataRateKbaud;
+  cfg.rx_bw_khz = settings.bandwidthKhz;
+  cfg.deviation_khz = settings.deviationKhz;
+  cfg.power_dbm = settings.powerDbm;
   return cfg;
 }
 bool restorePacketMode();
-bool enterRaw() {
+bool enterRaw(const Rf::RawConfig& settings) {
   if (!transition(CC1101_CMD_IDLE, 0x01)) return false;
   savedGdo0 = radio.readReg(CC1101_REG_IOCFG0);
   savedGdo2 = radio.readReg(CC1101_REG_IOCFG2);
   savedSync = radio.readRegField(CC1101_REG_MDMCFG2, 2, 0);
-  if (!applyRadio(rawRadio())) { restorePacketMode(); return false; }
-  radio.setOutputPower(raw.powerDbm);
-  radio.writeReg(CC1101_REG_AGCCTRL2, raw.agc2);
-  radio.writeReg(CC1101_REG_AGCCTRL1, raw.agc1);
-  radio.writeReg(CC1101_REG_AGCCTRL0, raw.agc0);
+  if (!applyRadio(rawRadio(settings))) { restorePacketMode(); return false; }
+  radio.setOutputPower(settings.powerDbm);
+  radio.writeReg(CC1101_REG_AGCCTRL2, settings.agc2);
+  radio.writeReg(CC1101_REG_AGCCTRL1, settings.agc1);
+  radio.writeReg(CC1101_REG_AGCCTRL0, settings.agc0);
   radio.setPacketFormat(PKT_FORMAT_ASYNC_SERIAL);
   radio.setSyncMode(SYNC_MODE_NO_PREAMBLE);
   return true;
@@ -288,7 +288,7 @@ Rf::Result Rf::startCapture(const CaptureOptions& o) {
   // capture representation. Do not imply that it has been implemented.
   if (activeConfig.modulation != MOD_ASK_OOK) return result(Error::Unsupported);
   radioBusy = true;
-  if (!enterRaw()) {
+  if (!enterRaw(raw)) {
     radioBusy = false;
     available = false;
     return result(Error::DriverError, STATUS_TIMEOUT);
@@ -296,7 +296,7 @@ Rf::Result Rf::startCapture(const CaptureOptions& o) {
   const uint32_t id = capture.id + 1;
   capture = CaptureInfo{};
   capture.id = id ? id : 1;
-  capture.radio = rawRadio();
+  capture.radio = rawRadio(raw);
   capture.options = o;
   pulseLimit = o.pulseLimit;
   historyNext = historyCount = pulseCount = 0;
@@ -388,25 +388,45 @@ Rf::Result Rf::replay(uint32_t captureId) {
   if (!available) return result(Error::NotReady);
   if (capture.status != CaptureStatus::Complete || capture.id != captureId)
     return result(Error::NoCapture);
-  // Split longer durations into RMT's 15-bit fields without changing level.
-  // The total size is bounded by the captured pulse count and duration.
-  const size_t maxFields = capture.count + capture.durationUs / maxRmtDuration + 2;
+  return replayWaveform(raw, pulses, capture.count, capture.durationUs);
+}
+
+bool Rf::validWaveform(const int32_t* waveform, size_t count, uint32_t durationUs) {
+  if (!waveform || count < 2 || count > maxPulses || !durationUs ||
+      durationUs > CaptureLimits::maxDurationMs * 1000UL) return false;
+  uint32_t sum = 0;
+  for (size_t i = 0; i < count; ++i) {
+    const auto length = pulseLength(waveform[i]);
+    if (!length || length > durationUs - sum) return false;
+    if (i && (waveform[i] > 0) == (waveform[i-1] > 0)) return false;
+    sum += length;
+  }
+  return sum == durationUs;
+}
+
+Rf::Result Rf::replayWaveform(const RawConfig& settings, const int32_t* waveform, size_t count, uint32_t durationUs) {
+  if (radioBusy) return result(Error::Busy);
+  if (!available) return result(Error::NotReady);
+  if (!rawSupported()) return result(Error::Unsupported);
+  if (!validRawConfig(settings) || !validWaveform(waveform, count, durationUs)) return result(Error::InvalidPayload);
+  // Reuse the same RMT encoder and transport for both live and stored captures.
+  const size_t maxFields = count + durationUs / maxRmtDuration + 2;
   std::unique_ptr<rmt_symbol_word_t[]> items(new (std::nothrow) rmt_symbol_word_t[(maxFields + 1) / 2]{});
   if (!items) return result(Error::DriverError);
   size_t fields = 0;
-  for (size_t i = 0; i < capture.count; ++i) {
-    uint32_t remaining = pulseLength(pulses[i]);
+  for (size_t i = 0; i < count; ++i) {
+    uint32_t remaining = pulseLength(waveform[i]);
     while (remaining) {
       const uint32_t chunk = remaining > maxRmtDuration ? maxRmtDuration : remaining;
       auto& item = items[fields / 2];
-      if (fields % 2) { item.duration1 = chunk; item.level1 = pulses[i] > 0; }
-      else { item.duration0 = chunk; item.level0 = pulses[i] > 0; }
+      if (fields % 2) { item.duration1 = chunk; item.level1 = waveform[i] > 0; }
+      else { item.duration0 = chunk; item.level0 = waveform[i] > 0; }
       ++fields;
       remaining -= chunk;
     }
   }
   radioBusy = true;
-  if (!enterRaw()) {
+  if (!enterRaw(settings)) {
     radioBusy = false;
     available = false;
     return result(Error::DriverError, STATUS_TIMEOUT);
@@ -435,7 +455,7 @@ Rf::Result Rf::replay(uint32_t captureId) {
     ok = rmt_transmit(channel, encoder, items.get(),
       ((fields + 1) / 2) * sizeof(rmt_symbol_word_t), &transmitConfig) == ESP_OK;
     if (ok) ok = rmt_tx_wait_all_done(channel,
-      (capture.durationUs + 999) / 1000 + transitionTimeoutMs) == ESP_OK;
+      (durationUs + 999) / 1000 + transitionTimeoutMs) == ESP_OK;
   }
   // End RF before releasing the waveform generator. Disabling the channel
   // also stops a transaction that timed out.

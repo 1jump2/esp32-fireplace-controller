@@ -3,6 +3,7 @@
 #include "../../web/settings.h"
 #include "../../config/settings.h"
 #include "../../core/controller.h"
+#include "../../radio/library.h"
 #include "../../state/state.h"
 #include "../../profiles/profiles.h"
 #include "../../diagnostics/diagnostics.h"
@@ -278,18 +279,86 @@ void captureGet() {
   json += "]}";
   send(200, json);
 }
+void recordRawOutcome(const Rf::Result& result) {
+  if (result.ok() || result.error == Rf::Error::DriverError) {
+    State::recordRawTransmission();
+    Mqtt::publishState();
+  }
+}
+String jsonName(const String& name) {
+  String out = "\"";
+  for (size_t i = 0; i < name.length(); ++i) {
+    if (name[i] == '"' || name[i] == '\\') out += '\\';
+    out += name[i];
+  }
+  return out + "\"";
+}
+void sendLibrary() {
+  String json = String("{\"available\":") + (RfLibrary::ready() ? "true" : "false")
+    + ",\"slot_count\":" + RfLibrary::slotCount() + ",\"max_slots\":" + RfLibrary::maxSlots + ",\"slots\":[";
+  if (RfLibrary::ready()) {
+    bool first = true;
+    for (uint16_t i = 1; i <= RfLibrary::slotCount(); ++i) {
+      const auto slot = RfLibrary::inspect(i);
+      if (!slot.saved && !slot.damaged) continue;
+      if (!first) json += ',';
+      first = false;
+      json += String("{\"slot\":") + i + ",\"saved\":" + (slot.saved ? "true" : "false")
+        + ",\"damaged\":" + (slot.damaged ? "true" : "false")
+        + ",\"name\":" + jsonName(slot.name) + ",\"count\":" + slot.count
+        + ",\"duration_us\":" + slot.durationUs + "}";
+    }
+  }
+  send(200, json + "]}");
+}
+void libraryGet() { if (authorized()) sendLibrary(); }
+void librarySet() {
+  if (!authorized()) return;
+  if (server->header("Content-Type") != "application/x-www-form-urlencoded") { error(415, "expected_form"); return; }
+  const auto action = server->arg("action");
+  const auto expected = action == "expand" ? 1 : action == "save" ? 4 : action == "rename" ? 3 : 2;
+  if (server->args() != expected || !server->hasArg("action")) { error(400, "invalid_library_request"); return; }
+  for (int i = 0; i < server->args(); ++i)
+    for (int j = 0; j < i; ++j)
+      if (server->argName(i) == server->argName(j)) { error(400, "invalid_library_request"); return; }
+  uint32_t slot = 0, captureId = 0;
+  if (action != "expand" && (!unsignedField(server->arg("slot"), slot) || !slot || slot > RfLibrary::maxSlots)) {
+    error(400, "invalid_slot"); return;
+  }
+  RfLibrary::Result result;
+  if (action == "expand") result = RfLibrary::expand();
+  else if (action == "save") {
+    if (!unsignedField(server->arg("capture_id"), captureId) || !captureId ||
+        (server->arg("replace") != "0" && server->arg("replace") != "1")) {
+      error(400, "invalid_library_request"); return;
+    }
+    result = RfLibrary::save(slot, captureId, server->arg("replace") == "1");
+  } else if (action == "rename" && server->hasArg("name")) result = RfLibrary::rename(slot, server->arg("name"));
+  else if (action == "clear") result = RfLibrary::clear(slot);
+  else if (action == "replay") result = RfLibrary::replay(slot);
+  else { error(400, "invalid_library_request"); return; }
+  if (action == "replay" && (result.ok() || result.error == RfLibrary::Error::Radio)) recordRawOutcome(result.radio);
+  if (!result.ok()) {
+    switch (result.error) {
+      case RfLibrary::Error::Busy: error(409, "radio_busy"); break;
+      case RfLibrary::Error::Conflict: error(409, "capture_or_slot_changed"); break;
+      case RfLibrary::Error::Empty: error(404, "slot_empty"); break;
+      case RfLibrary::Error::Invalid: error(400, "invalid_library_request"); break;
+      case RfLibrary::Error::Radio: rfError(result.radio); break;
+      default: error(503, "library_storage_unavailable"); break;
+    }
+    return;
+  }
+  if (action == "replay") send(200, String("{\"slot\":") + slot + ",\"transmitted\":true}");
+  else sendLibrary();
+}
 void captureReplay() {
   if (!authorized()) return;
   if (server->header("Content-Type") != "text/plain") { error(415, "expected_text_plain"); return; }
   uint32_t id;
   if (!unsignedField(server->arg("plain"), id) || !id) { error(400, "invalid_capture_id"); return; }
   const auto result = Rf::replay(id);
-  if (result.ok() || result.error == Rf::Error::DriverError) {
-    // Raw commands have no decoded appliance semantics, even on failure
-    // after a partial transmission.
-    State::recordRawTransmission();
-    Mqtt::publishState();
-  }
+  recordRawOutcome(result);
   if (!result.ok()) { rfError(result); return; }
   send(200, String("{\"id\":") + id + ",\"transmitted\":true}");
 }
@@ -308,6 +377,8 @@ void Http::begin(const Config& config, const Credentials& credentials) {
     if (authorized()) send(200, Diagnostics::snapshot());
   });
   server->on(String(api) + "/commands", HTTP_POST, command);
+  server->on(String(api) + "/rf/library", HTTP_GET, libraryGet);
+  server->on(String(api) + "/rf/library", HTTP_POST, librarySet);
   server->on(String(api) + "/rf/config", HTTP_GET, rawGet);
   server->on(String(api) + "/rf/config", HTTP_POST, rawSet);
   server->on(String(api) + "/rf/capture", HTTP_POST, captureStart);

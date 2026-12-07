@@ -76,5 +76,8 @@ const char* captureStatusName(CaptureStatus status);
 // Only valid for a completed capture, until the next startCapture.
 int32_t capturePulse(size_t index);
 Result replay(uint32_t captureId);
+// Replay a validated, independently stored waveform without modifying the current capture or configuration.
+Result replayWaveform(const RawConfig& config, const int32_t* pulses, size_t count, uint32_t durationUs);
+bool validWaveform(const int32_t* pulses, size_t count, uint32_t durationUs);
 Result transmit(uint8_t* payload, size_t length);
 }

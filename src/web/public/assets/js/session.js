@@ -1,4 +1,5 @@
 import {createRfPanel} from './rf.js';
+import {createLibraryPanel} from './library.js';
 import {clearSettings, showSettings, renderSettings, settingsSaved} from './settings.js';
 import {translate, label, errorMessage, InterfaceError} from './language.js';
 import {createApi} from './api.js';
@@ -7,6 +8,7 @@ import {byId, message, renderState, renderCommands, lock} from './ui.js';
 export function createSession(config) {
   let current;
   const rf = createRfPanel();
+  const library = createLibraryPanel(rf, libraryAction);
   function disconnect() {
     if (current) {
       clearTimeout(current.timer);
@@ -14,6 +16,7 @@ export function createSession(config) {
     }
     current = undefined;
     rf.clear();
+    library.clear();
     clearSettings();
     byId('authenticated').hidden = true;
     byId('controls').replaceChildren();
@@ -58,6 +61,7 @@ export function createSession(config) {
     else {
       lock(true);
       rf.lock(true);
+      library.sync(true);
     }
     try { await action(); }
     catch (error) {
@@ -76,6 +80,7 @@ export function createSession(config) {
         session.busy = false;
         lock(!session.online || rf.capturing());
         rf.lock(!session.online);
+        library.sync(!session.online);
         schedule(session);
       }
     }
@@ -108,6 +113,7 @@ export function createSession(config) {
         if (current === session) renderState(next);
       }));
       await rf.loadConfig(session.request, () => current === session);
+      await library.load(session.request, () => current === session);
       await rf.refresh(session.request, () => current === session);
       if (current !== session) return;
       byId('authenticated').hidden = false;
@@ -117,6 +123,7 @@ export function createSession(config) {
       session.busy = false;
       lock(rf.capturing());
       rf.lock(false);
+      library.sync(false);
       schedule(session);
     } catch (error) {
       if (current === session) { disconnect(); message(errorMessage(error)); }
@@ -142,6 +149,11 @@ export function createSession(config) {
         if (current === session) settingsSaved(result);
       }));
     });
+  }
+  function libraryAction(action, slot) {
+    const session = current;
+    if (!session || !session.online) return;
+    return run(session, () => library.action(session.request, () => current === session, action, slot));
   }
   function rfAction(action) {
     const session = current;

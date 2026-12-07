@@ -11,6 +11,7 @@
 #include "network/mqtt/mqtt.h"
 #include "network/http/http.h"
 #include "HardwareSerial.h"
+#include "radio/library.h"
 
 using namespace CC1101;
 
@@ -73,6 +74,8 @@ void setup() {
   normalOperation = true;
   if (!Rf::begin(activeProfile().radio)) {
     Serial.println(F("[RF] Initialisation failed"));
+  } else if (Rf::rawSupported() && !RfLibrary::begin()) {
+    Serial.println(F("[RF] Saved command storage unavailable"));
   }
   Serial.println(activeProfile().name);
   Diagnostics::print();

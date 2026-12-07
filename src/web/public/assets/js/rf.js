@@ -72,6 +72,7 @@ export function createRfPanel() {
     if (active()) {
       render(data);
       message('');
+      return data.id;
     }
   }
   async function replay(request, active) {
@@ -87,5 +88,5 @@ export function createRfPanel() {
       throw error;
     }
   }
-  return {clear, lock, capturing, refresh, start, replay, loadConfig, configure};
+  return {clear, lock, capturing, refresh, start, replay, loadConfig, configure, currentCapture: () => capture};
 }
