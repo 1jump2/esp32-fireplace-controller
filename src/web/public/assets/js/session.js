@@ -107,6 +107,7 @@ export function createSession(config) {
         const next = await session.request('/state');
         if (current === session) renderState(next);
       }));
+      await rf.loadConfig(session.request, () => current === session);
       await rf.refresh(session.request, () => current === session);
       if (current !== session) return;
       byId('authenticated').hidden = false;
@@ -149,5 +150,10 @@ export function createSession(config) {
   }
   return {connect, disconnect, diagnostics, settings,
     rfStart: () => rfAction('start'), rfRefresh: () => rfAction('refresh'),
-    rfReplay: () => rfAction('replay')};
+    rfReplay: () => rfAction('replay'),
+    rfConfigure: action => {
+      const session = current;
+      if (!session || !session.online) return;
+      return run(session, () => rf.configure(session.request, () => current === session, action));
+    }};
 }

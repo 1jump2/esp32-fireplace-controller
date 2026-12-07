@@ -52,3 +52,7 @@ RMT hardware generates microsecond-level replay timing; capture timestamps
 are GPIO interrupts, subject to interrupt latency and CC1101 demodulator
 limitations. Physical waveform fidelity and appliance compatibility are
 unverified. Normal packet configuration is restored on exit.
+
+### Raw RF configuration
+
+Authenticated GET `/api/v1/rf/config` returns current experimental OOK settings. POST form with `action=apply` or `action=save` and all returned editable fields (excluding `supported` and `max_power_dbm`). Boolean fields use 0/1. `action=defaults` and `action=diagnostic` take no other fields and apply temporarily. Save persists the submitted settings in a versioned NVS record. Changes invalidate existing captures; raw operations use the experimental settings and restore the packet command profile afterward. Raw modulation remains OOK-only. Automatic threshold measures background for 500 ms before arming, and fixed-window capture records until the duration limit. Live RSSI is available during capture, not while idle. Diagnostic preset uses the probe's modem rate, bandwidth and AGC register values, not an identical capture algorithm. No physical verification or regulatory compliance certification is implied.

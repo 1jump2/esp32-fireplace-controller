@@ -24,6 +24,9 @@ async function initialize() {
     byId('rf-start').addEventListener('click', session.rfStart);
     byId('rf-refresh').addEventListener('click', session.rfRefresh);
     byId('rf-replay').addEventListener('click', session.rfReplay);
+    for (const action of ['apply','save','defaults','diagnostic'])
+      byId('rf-' + action).addEventListener('click', () => session.rfConfigure(action));
+    byId('rf-config').addEventListener('submit', event => event.preventDefault());
     input.disabled = false;
     byId('connect').disabled = false;
     if (input.value) {

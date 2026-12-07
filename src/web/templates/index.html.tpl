@@ -39,6 +39,33 @@
 <button type="button" id="rf-replay" disabled>{{lang.rf_replay}}</button>
 <p id="rf-status" role="status" aria-live="polite">{{lang.rf_empty}}</p>
 <pre id="rf-details"></pre>
+<details>
+<summary>{{lang.rf_config}}</summary>
+<p>{{lang.rf_config_hint}}</p>
+<form id="rf-config">
+<fieldset id="rf-config-fields" disabled>
+<label for="rf-frequency_mhz">{{lang.rf_field_frequency_mhz}}</label><input id="rf-frequency_mhz" name="frequency_mhz" type="number" step="any" required>
+<label for="rf-datarate_kbaud">{{lang.rf_field_datarate_kbaud}}</label><input id="rf-datarate_kbaud" name="datarate_kbaud" type="number" step="any" required>
+<label for="rf-rx_bw_khz">{{lang.rf_field_rx_bw_khz}}</label><input id="rf-rx_bw_khz" name="rx_bw_khz" type="number" step="any" required>
+<label for="rf-deviation_khz">{{lang.rf_field_deviation_khz}}</label><input id="rf-deviation_khz" name="deviation_khz" type="number" step="any" required>
+<label for="rf-power_dbm">{{lang.rf_field_power_dbm}}</label><input id="rf-power_dbm" name="power_dbm" type="number" step="1" required>
+<label for="rf-agc2">{{lang.rf_field_agc2}}</label><input id="rf-agc2" name="agc2" type="number" step="1" required>
+<label for="rf-agc1">{{lang.rf_field_agc1}}</label><input id="rf-agc1" name="agc1" type="number" step="1" required>
+<label for="rf-agc0">{{lang.rf_field_agc0}}</label><input id="rf-agc0" name="agc0" type="number" step="1" required>
+<label for="rf-wait_ms">{{lang.rf_field_wait_ms}}</label><input id="rf-wait_ms" name="wait_ms" type="number" step="1" required>
+<label for="rf-duration_ms">{{lang.rf_field_duration_ms}}</label><input id="rf-duration_ms" name="duration_ms" type="number" step="1" required>
+<label for="rf-quiet_ms">{{lang.rf_field_quiet_ms}}</label><input id="rf-quiet_ms" name="quiet_ms" type="number" step="1" required>
+<label for="rf-threshold_dbm">{{lang.rf_field_threshold_dbm}}</label><input id="rf-threshold_dbm" name="threshold_dbm" type="number" step="1" required>
+<label for="rf-pulse_limit">{{lang.rf_field_pulse_limit}}</label><input id="rf-pulse_limit" name="pulse_limit" type="number" step="1" required>
+<label for="rf-auto_threshold">{{lang.rf_field_auto_threshold}}</label><input id="rf-auto_threshold" name="auto_threshold" type="checkbox">
+<label for="rf-fixed_window">{{lang.rf_field_fixed_window}}</label><input id="rf-fixed_window" name="fixed_window" type="checkbox">
+<button type="button" id="rf-apply">{{lang.rf_apply}}</button>
+<button type="button" id="rf-save">{{lang.rf_save}}</button>
+<button type="button" id="rf-defaults">{{lang.rf_defaults}}</button>
+<button type="button" id="rf-diagnostic">{{lang.rf_diagnostic}}</button>
+</fieldset>
+</form>
+</details>
 </section>
 <section>
 <h2>{{lang.diagnostics}}</h2>
@@ -104,6 +131,32 @@
 <span data-key="rf_sent">{{lang.rf_sent}}</span>
 <span data-key="rf_uncertain">{{lang.rf_uncertain}}</span>
 <span data-key="rf_invalid">{{lang.rf_invalid}}</span>
+<span data-key="rf_config">{{lang.rf_config}}</span>
+<span data-key="rf_config_hint">{{lang.rf_config_hint}}</span>
+<span data-key="rf_apply">{{lang.rf_apply}}</span>
+<span data-key="rf_save">{{lang.rf_save}}</span>
+<span data-key="rf_defaults">{{lang.rf_defaults}}</span>
+<span data-key="rf_diagnostic">{{lang.rf_diagnostic}}</span>
+<span data-key="rf_calibrating">{{lang.rf_calibrating}}</span>
+<span data-key="rf_config_applied">{{lang.rf_config_applied}}</span>
+<span data-key="rf_config_saved">{{lang.rf_config_saved}}</span>
+<span data-key="rf_duration_limit">{{lang.rf_duration_limit}}</span>
+<span data-key="rf_config_unavailable">{{lang.rf_config_unavailable}}</span>
+<span data-key="rf_field_frequency_mhz">{{lang.rf_field_frequency_mhz}}</span>
+<span data-key="rf_field_datarate_kbaud">{{lang.rf_field_datarate_kbaud}}</span>
+<span data-key="rf_field_rx_bw_khz">{{lang.rf_field_rx_bw_khz}}</span>
+<span data-key="rf_field_deviation_khz">{{lang.rf_field_deviation_khz}}</span>
+<span data-key="rf_field_power_dbm">{{lang.rf_field_power_dbm}}</span>
+<span data-key="rf_field_agc2">{{lang.rf_field_agc2}}</span>
+<span data-key="rf_field_agc1">{{lang.rf_field_agc1}}</span>
+<span data-key="rf_field_agc0">{{lang.rf_field_agc0}}</span>
+<span data-key="rf_field_wait_ms">{{lang.rf_field_wait_ms}}</span>
+<span data-key="rf_field_duration_ms">{{lang.rf_field_duration_ms}}</span>
+<span data-key="rf_field_quiet_ms">{{lang.rf_field_quiet_ms}}</span>
+<span data-key="rf_field_threshold_dbm">{{lang.rf_field_threshold_dbm}}</span>
+<span data-key="rf_field_pulse_limit">{{lang.rf_field_pulse_limit}}</span>
+<span data-key="rf_field_auto_threshold">{{lang.rf_field_auto_threshold}}</span>
+<span data-key="rf_field_fixed_window">{{lang.rf_field_fixed_window}}</span>
 </template>
 <script type="module" src="/assets/js/app.js"></script>
 </body>

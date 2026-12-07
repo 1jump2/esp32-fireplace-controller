@@ -17,7 +17,7 @@ struct RadioConfig {
 
 namespace Rf {
 enum class Error { None, NotReady, InvalidPayload, DriverError, Busy, Unsupported, NoCapture };
-enum class CaptureStatus { Empty, Armed, Receiving, Complete, Timeout, Overflow, Limit, Failed };
+enum class CaptureStatus { Empty, Calibrating, Armed, Receiving, Complete, Timeout, Overflow, Limit, Failed };
 namespace CaptureLimits {
 constexpr uint32_t maxWaitMs = 30000;
 constexpr uint32_t maxDurationMs = 2000;
@@ -29,6 +29,18 @@ struct CaptureOptions {
   uint32_t quietMs = 80;
   int16_t thresholdDbm = -65;
   size_t pulseLimit = CaptureLimits::maxPulses;
+  bool autoThreshold = false;
+  bool fixedWindow = false;
+};
+// Experimental raw RF configuration, independent of the packet command profile.
+struct RawConfig {
+  float frequencyMhz;
+  float dataRateKbaud;
+  float bandwidthKhz;
+  float deviationKhz;
+  int8_t powerDbm;
+  uint8_t agc2, agc1, agc0;
+  CaptureOptions options;
 };
 struct CaptureInfo {
   CaptureStatus status = CaptureStatus::Empty;
@@ -36,6 +48,8 @@ struct CaptureInfo {
   RadioConfig radio{};
   CaptureOptions options{};
   int16_t peakRssiDbm = -128;
+  int16_t liveRssiDbm = -128;
+  int16_t backgroundDbm = -128;
   size_t count = 0;
   uint32_t durationUs = 0;
 };
@@ -48,6 +62,13 @@ bool begin(const RadioConfig& config);
 bool ready();
 bool busy();
 void tick();
+RawConfig rawConfig();
+RawConfig rawDefaults();
+RawConfig diagnosticConfig();
+bool rawSupported();
+int8_t rawMaxPower();
+bool validRawConfig(const RawConfig& config);
+Result configureRaw(const RawConfig& config, bool persist);
 bool validCaptureOptions(const CaptureOptions& options);
 Result startCapture(const CaptureOptions& options);
 CaptureInfo captureInfo();

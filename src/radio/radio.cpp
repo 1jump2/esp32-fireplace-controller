@@ -7,12 +7,21 @@
 #include <driver/rmt_encoder.h>
 #include <memory>
 #include <new>
+#include <Preferences.h>
+#include <cmath>
 
 using namespace CC1101;
 namespace {
 Radio radio(Hardware::cs, Hardware::clk, Hardware::miso, Hardware::mosi, Hardware::gdo0);
 bool available = false;
 RadioConfig activeConfig{};
+Rf::RawConfig raw{}, defaults{};
+struct StoredRaw { uint32_t version; Rf::RawConfig config; };
+constexpr uint32_t rawStorageVersion = 1;
+constexpr char rawNamespace[] = "fc_raw_rf";
+constexpr char rawKey[] = "config";
+constexpr uint32_t calibrationUs = 500000;
+constexpr int16_t noiseMarginDb = 10;
 using Rf::CaptureStatus;
 using Rf::CaptureLimits::maxPulses;
 Rf::CaptureInfo capture;
@@ -75,11 +84,32 @@ bool transition(uint8_t command, uint8_t expectedMarcState) {
   } while (millis() - started < transitionTimeoutMs);
   return false;
 }
+bool applyRadio(const RadioConfig& cfg) {
+  return radio.setFrequency(cfg.freq_mhz) == STATUS_OK &&
+    radio.setFrequencyDeviation(cfg.deviation_khz) == STATUS_OK &&
+    radio.setDataRate(cfg.datarate_kbaud) == STATUS_OK &&
+    radio.setRxBandwidth(cfg.rx_bw_khz) == STATUS_OK;
+}
+RadioConfig rawRadio() {
+  auto cfg = activeConfig;
+  cfg.freq_mhz = raw.frequencyMhz;
+  cfg.datarate_kbaud = raw.dataRateKbaud;
+  cfg.rx_bw_khz = raw.bandwidthKhz;
+  cfg.deviation_khz = raw.deviationKhz;
+  cfg.power_dbm = raw.powerDbm;
+  return cfg;
+}
+bool restorePacketMode();
 bool enterRaw() {
   if (!transition(CC1101_CMD_IDLE, 0x01)) return false;
   savedGdo0 = radio.readReg(CC1101_REG_IOCFG0);
   savedGdo2 = radio.readReg(CC1101_REG_IOCFG2);
   savedSync = radio.readRegField(CC1101_REG_MDMCFG2, 2, 0);
+  if (!applyRadio(rawRadio())) { restorePacketMode(); return false; }
+  radio.setOutputPower(raw.powerDbm);
+  radio.writeReg(CC1101_REG_AGCCTRL2, raw.agc2);
+  radio.writeReg(CC1101_REG_AGCCTRL1, raw.agc1);
+  radio.writeReg(CC1101_REG_AGCCTRL0, raw.agc0);
   radio.setPacketFormat(PKT_FORMAT_ASYNC_SERIAL);
   radio.setSyncMode(SYNC_MODE_NO_PREAMBLE);
   return true;
@@ -88,13 +118,20 @@ bool restorePacketMode() {
   // Release the MCU pin before allowing the radio to drive GDO0 again.
   pinMode(Hardware::gdo0, INPUT);
   const bool idle = transition(CC1101_CMD_IDLE, 0x01);
+  const bool restored = idle && applyRadio(activeConfig);
+  if (restored) {
+    radio.setOutputPower(activeConfig.power_dbm);
+    radio.writeReg(CC1101_REG_AGCCTRL2, defaults.agc2);
+    radio.writeReg(CC1101_REG_AGCCTRL1, defaults.agc1);
+    radio.writeReg(CC1101_REG_AGCCTRL0, defaults.agc0);
+  }
   radio.setPacketFormat(PKT_FORMAT_NORMAL);
   radio.setSyncMode(static_cast<SyncMode>(savedSync));
   radio.writeReg(CC1101_REG_IOCFG0, savedGdo0);
   radio.writeReg(CC1101_REG_IOCFG2, savedGdo2);
   radioBusy = false;
-  if (!idle) available = false;
-  return idle;
+  if (!restored) available = false;
+  return restored;
 }
 int16_t liveRssi() {
   // getRSSI() is a cached FIFO-packet measurement, not live RSSI.
@@ -168,12 +205,71 @@ bool Rf::begin(const RadioConfig& cfg) {
   radio.setFEC(false);
   radio.setPacketFormat(PKT_FORMAT_NORMAL);
   activeConfig = cfg;
+  defaults = {cfg.freq_mhz, cfg.datarate_kbaud, cfg.rx_bw_khz, cfg.deviation_khz,
+    cfg.power_dbm, radio.readReg(CC1101_REG_AGCCTRL2), radio.readReg(CC1101_REG_AGCCTRL1),
+    radio.readReg(CC1101_REG_AGCCTRL0), {}};
+  raw = defaults;
+  Preferences prefs;
+  if (rawSupported() && prefs.begin(rawNamespace, true)) {
+    StoredRaw stored{};
+    if (prefs.getBytesLength(rawKey) == sizeof(stored) &&
+        prefs.getBytes(rawKey, &stored, sizeof(stored)) == sizeof(stored) &&
+        stored.version == rawStorageVersion && validRawConfig(stored.config)) raw = stored.config;
+    prefs.end();
+  }
   available = true;
   return true;
 }
 
 bool Rf::ready() { return available; }
 bool Rf::busy() { return radioBusy; }
+
+Rf::RawConfig Rf::rawConfig() { return raw; }
+Rf::RawConfig Rf::rawDefaults() { return defaults; }
+bool Rf::rawSupported() { return activeConfig.modulation == MOD_ASK_OOK; }
+int8_t Rf::rawMaxPower() { return activeConfig.power_dbm; }
+Rf::RawConfig Rf::diagnosticConfig() {
+  auto c = defaults;
+  // Receiver values from radio_probe.cpp: MDMCFG4=C7, MDMCFG3=83.
+  // The register pair represents approximately 4.798 kbaud, not 3 kbaud.
+  c.bandwidthKhz = 101.5625f;
+  c.dataRateKbaud = 26000.0f * (256 + 0x83) * 128 / 268435456;
+  c.agc2 = 0x03; c.agc1 = 0x40; c.agc0 = 0x91;
+  c.options.durationMs = CaptureLimits::maxDurationMs;
+  c.options.autoThreshold = true;
+  c.options.fixedWindow = true;
+  return c;
+}
+bool Rf::validRawConfig(const RawConfig& c) {
+  // Limit experimental raw TX to the existing 433 MHz hardware band
+  // and never allow a higher nominal power than the appliance profile.
+  return rawSupported() && c.frequencyMhz >= 433.10f && c.frequencyMhz <= 434.70f &&
+    c.dataRateKbaud >= 0.6f && c.dataRateKbaud <= 250.0f &&
+    c.bandwidthKhz >= 58.04f && c.bandwidthKhz <= 812.5f &&
+    c.deviationKhz >= 1.587f && c.deviationKhz <= 380.85f &&
+    c.powerDbm >= -30 && c.powerDbm <= rawMaxPower() &&
+    validCaptureOptions(c.options);
+}
+Rf::Result Rf::configureRaw(const RawConfig& c, bool persist) {
+  if (radioBusy) return result(Error::Busy);
+  if (!available) return result(Error::NotReady);
+  if (!rawSupported()) return result(Error::Unsupported);
+  if (!validRawConfig(c)) return result(Error::InvalidPayload);
+  if (persist) {
+    Preferences prefs;
+    const StoredRaw stored{rawStorageVersion, c};
+    if (!prefs.begin(rawNamespace, false)) return result(Error::DriverError);
+    const bool saved = prefs.putBytes(rawKey, &stored, sizeof(stored)) == sizeof(stored);
+    prefs.end();
+    if (!saved) return result(Error::DriverError);
+  }
+  raw = c;
+  // Never replay a capture using a different configuration.
+  const auto id = capture.id;
+  capture = CaptureInfo{};
+  capture.id = id;
+  return result(Error::None);
+}
 
 bool Rf::validCaptureOptions(const CaptureOptions& o) {
   return o.waitMs >= 100 && o.waitMs <= CaptureLimits::maxWaitMs &&
@@ -200,7 +296,7 @@ Rf::Result Rf::startCapture(const CaptureOptions& o) {
   const uint32_t id = capture.id + 1;
   capture = CaptureInfo{};
   capture.id = id ? id : 1;
-  capture.radio = activeConfig;
+  capture.radio = rawRadio();
   capture.options = o;
   pulseLimit = o.pulseLimit;
   historyNext = historyCount = pulseCount = 0;
@@ -211,13 +307,13 @@ Rf::Result Rf::startCapture(const CaptureOptions& o) {
     return result(Error::DriverError, STATUS_TIMEOUT);
   }
   armedUs = lastSampleUs = micros();
-  capture.status = CaptureStatus::Armed;
+  capture.status = o.autoThreshold ? CaptureStatus::Calibrating : CaptureStatus::Armed;
   attachInterrupt(digitalPinToInterrupt(Hardware::gdo0), onEdge, CHANGE);
   return result(Error::None);
 }
 
 void Rf::tick() {
-  if (capture.status != CaptureStatus::Armed && capture.status != CaptureStatus::Receiving) return;
+  if (capture.status != CaptureStatus::Calibrating && capture.status != CaptureStatus::Armed && capture.status != CaptureStatus::Receiving) return;
   const uint32_t now = micros();
   if (capture.status == CaptureStatus::Armed && now - armedUs >= capture.options.waitMs * 1000UL) {
     finishCapture(CaptureStatus::Timeout, 0);
@@ -226,13 +322,23 @@ void Rf::tick() {
   if (capture.status == CaptureStatus::Receiving) {
     if (overflow) { finishCapture(CaptureStatus::Overflow, 0); return; }
     if (now - triggeredUs >= capture.options.durationMs * 1000UL) {
-      finishCapture(CaptureStatus::Limit, 0);
+      finishCapture(capture.options.fixedWindow ? CaptureStatus::Complete : CaptureStatus::Limit, now);
       return;
     }
   }
   if (now - armedUs < rxSettlingUs || now - lastSampleUs < rssiSampleUs) return;
   lastSampleUs = now;
   const int16_t strength = liveRssi();
+  capture.liveRssiDbm = strength;
+  if (capture.status == CaptureStatus::Calibrating) {
+    if (strength > capture.backgroundDbm) capture.backgroundDbm = strength;
+    if (now - armedUs >= calibrationUs) {
+      capture.options.thresholdDbm = constrain(capture.backgroundDbm + noiseMarginDb, -110, -20);
+      armedUs = now;
+      capture.status = CaptureStatus::Armed;
+    }
+    return;
+  }
   if (strength > capture.peakRssiDbm) capture.peakRssiDbm = strength;
   if (strength >= capture.options.thresholdDbm) {
     lastStrongUs = now;
@@ -253,7 +359,7 @@ void Rf::tick() {
       portEXIT_CRITICAL(&edgeLock);
       capture.status = CaptureStatus::Receiving;
     }
-  } else if (capture.status == CaptureStatus::Receiving &&
+  } else if (capture.status == CaptureStatus::Receiving && !capture.options.fixedWindow &&
       now - lastStrongUs >= capture.options.quietMs * 1000UL) {
     finishCapture(CaptureStatus::Complete, lastStrongUs + historyUs);
   }
@@ -262,6 +368,7 @@ void Rf::tick() {
 Rf::CaptureInfo Rf::captureInfo() { return capture; }
 const char* Rf::captureStatusName(CaptureStatus status) {
   switch (status) {
+    case CaptureStatus::Calibrating: return "calibrating";
     case CaptureStatus::Armed: return "armed";
     case CaptureStatus::Receiving: return "receiving";
     case CaptureStatus::Complete: return "complete";
