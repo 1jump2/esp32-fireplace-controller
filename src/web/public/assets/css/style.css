@@ -46,3 +46,8 @@ small { display: block; margin-top: 0.6rem; }
 
 #library-slot { font: inherit; padding: .7rem; border: var(--border); border-radius: var(--radius); min-width: 0; max-width: 100%; }
 #library-assign-status:empty { display: none; }
+
+#library-child { font: inherit; padding: .7rem; border: var(--border); border-radius: var(--radius); min-width: 0; max-width: 100%; }
+#library-save { margin-top: .5rem; }
+.library-card h3 { margin: 0 0 .5rem; font-size: 1rem; }
+.library-signal + .library-signal { margin-top: .65rem; padding-top: .65rem; border-top: var(--border); }

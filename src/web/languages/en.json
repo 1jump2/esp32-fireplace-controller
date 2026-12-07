@@ -134,5 +134,14 @@
   "library_invalid": "Invalid command library response",
   "library_pulses": "Capture data",
   "library_assign": "Assign to button",
-  "library_choose_slot": "Choose button"
+  "library_choose_slot": "Choose button",
+  "library_target": "Signal to assign",
+  "library_direct": "Direct signal",
+  "library_new_child": "New named child",
+  "library_child_name": "Child button name",
+  "library_child_number": "Child {child}",
+  "library_child_saved_message": "Button {slot}: {name} saved.",
+  "library_child_name_prompt": "Name for a child of Button {slot}",
+  "library_child_clear_confirm": "Clear {name} from Button {slot}?",
+  "library_child_replace_confirm": "Replace the saved signal for Button {slot}: {name}?"
 }

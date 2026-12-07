@@ -42,8 +42,13 @@
 <label for="library-slot">{{lang.library_assign}}</label>
 <div class="rf-actions">
 <select id="library-slot" disabled></select>
-<button type="button" id="library-save" disabled>{{lang.library_save}}</button>
+<select id="library-child" aria-label="{{lang.library_target}}" disabled></select>
 </div>
+<div id="library-child-name-row" hidden>
+<label for="library-child-name">{{lang.library_child_name}}</label>
+<input id="library-child-name" type="text" maxlength="64" autocomplete="off" disabled>
+</div>
+<button type="button" id="library-save" disabled>{{lang.library_save}}</button>
 <p id="library-assign-status" role="status" aria-live="polite"></p>
 </div>
 <details><summary>{{lang.library_pulses}}</summary><pre id="rf-details"></pre></details>
@@ -193,6 +198,15 @@
 <span data-key="library_pulses">{{lang.library_pulses}}</span>
 <span data-key="library_assign">{{lang.library_assign}}</span>
 <span data-key="library_choose_slot">{{lang.library_choose_slot}}</span>
+<span data-key="library_target">{{lang.library_target}}</span>
+<span data-key="library_direct">{{lang.library_direct}}</span>
+<span data-key="library_new_child">{{lang.library_new_child}}</span>
+<span data-key="library_child_name">{{lang.library_child_name}}</span>
+<span data-key="library_child_number">{{lang.library_child_number}}</span>
+<span data-key="library_child_saved_message">{{lang.library_child_saved_message}}</span>
+<span data-key="library_child_name_prompt">{{lang.library_child_name_prompt}}</span>
+<span data-key="library_child_clear_confirm">{{lang.library_child_clear_confirm}}</span>
+<span data-key="library_child_replace_confirm">{{lang.library_child_replace_confirm}}</span>
 </template>
 <script type="module" src="/assets/js/app.js"></script>
 </body>

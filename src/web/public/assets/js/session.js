@@ -150,11 +150,11 @@ export function createSession(config) {
       }));
     });
   }
-  function libraryAction(action, slot, captureId) {
+  function libraryAction(action, slot, captureId, child, newName) {
     const session = current;
     if (!session || !session.online) return;
     return run(session, async () => {
-      try { await library.action(session.request, () => current === session, action, slot, captureId); }
+      try { await library.action(session.request, () => current === session, action, slot, captureId, child, newName); }
       catch (error) {
         if (current === session) {
           library.report(errorMessage(error));
