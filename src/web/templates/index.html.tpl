@@ -32,6 +32,15 @@
 
 </section>
 <section>
+<h2>{{lang.rf_title}}</h2>
+<p>{{lang.rf_instructions}}</p>
+<button type="button" id="rf-start" disabled>{{lang.rf_start}}</button>
+<button type="button" id="rf-refresh" disabled>{{lang.rf_refresh}}</button>
+<button type="button" id="rf-replay" disabled>{{lang.rf_replay}}</button>
+<p id="rf-status" role="status" aria-live="polite">{{lang.rf_empty}}</p>
+<pre id="rf-details"></pre>
+</section>
+<section>
 <h2>{{lang.diagnostics}}</h2>
 <button id="diagnostics" disabled>{{lang.refresh_diagnostics}}</button>
 <pre id="details"></pre>
@@ -77,6 +86,24 @@
 <span data-key="unknown_value">{{lang.unknown_value}}</span>
 <span data-key="unknown_command">{{lang.unknown_command}}</span>
 <span data-key="reconnecting">{{lang.reconnecting}}</span>
+<span data-key="rf_title">{{lang.rf_title}}</span>
+<span data-key="rf_instructions">{{lang.rf_instructions}}</span>
+<span data-key="rf_start">{{lang.rf_start}}</span>
+<span data-key="rf_refresh">{{lang.rf_refresh}}</span>
+<span data-key="rf_replay">{{lang.rf_replay}}</span>
+<span data-key="rf_empty">{{lang.rf_empty}}</span>
+<span data-key="rf_armed">{{lang.rf_armed}}</span>
+<span data-key="rf_receiving">{{lang.rf_receiving}}</span>
+<span data-key="rf_complete">{{lang.rf_complete}}</span>
+<span data-key="rf_timeout">{{lang.rf_timeout}}</span>
+<span data-key="rf_overflow">{{lang.rf_overflow}}</span>
+<span data-key="rf_limit">{{lang.rf_limit}}</span>
+<span data-key="rf_failed">{{lang.rf_failed}}</span>
+<span data-key="rf_unknown">{{lang.rf_unknown}}</span>
+<span data-key="rf_confirm">{{lang.rf_confirm}}</span>
+<span data-key="rf_sent">{{lang.rf_sent}}</span>
+<span data-key="rf_uncertain">{{lang.rf_uncertain}}</span>
+<span data-key="rf_invalid">{{lang.rf_invalid}}</span>
 </template>
 <script type="module" src="/assets/js/app.js"></script>
 </body>

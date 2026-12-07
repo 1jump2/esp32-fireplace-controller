@@ -1,3 +1,4 @@
+import {createRfPanel} from './rf.js';
 import {clearSettings, showSettings, renderSettings, settingsSaved} from './settings.js';
 import {translate, label, errorMessage, InterfaceError} from './language.js';
 import {createApi} from './api.js';
@@ -5,12 +6,14 @@ import {byId, message, renderState, renderCommands, lock} from './ui.js';
 
 export function createSession(config) {
   let current;
+  const rf = createRfPanel();
   function disconnect() {
     if (current) {
       clearTimeout(current.timer);
       current.abort.abort();
     }
     current = undefined;
+    rf.clear();
     clearSettings();
     byId('authenticated').hidden = true;
     byId('controls').replaceChildren();
@@ -29,17 +32,20 @@ export function createSession(config) {
       const state = await session.request('/state');
       if (current === session) {
         renderState(state);
+        await rf.refresh(session.request, () => current === session);
+        if (current !== session) return;
         if (!session.online) message('');
         session.online = true;
         byId('connection').textContent = translate('connected');
       }
-    }), config.pollMs);
+    }), rf.capturing() ? Math.min(config.pollMs, 500) : config.pollMs);
   }
   async function run(session, action) {
     if (current !== session || session.busy) return;
     clearTimeout(session.timer);
     session.busy = true;
     lock(true);
+    rf.lock(true);
     try { await action(); }
     catch (error) {
       if (current === session) {
@@ -53,7 +59,8 @@ export function createSession(config) {
     } finally {
       if (current === session) {
         session.busy = false;
-        lock(!session.online);
+        lock(!session.online || rf.capturing());
+        rf.lock(!session.online);
         schedule(session);
       }
     }
@@ -85,12 +92,15 @@ export function createSession(config) {
         const next = await session.request('/state');
         if (current === session) renderState(next);
       }));
+      await rf.refresh(session.request, () => current === session);
+      if (current !== session) return;
       byId('authenticated').hidden = false;
       showSettings();
       byId('connection').textContent = translate('connected');
       session.online = true;
       session.busy = false;
-      lock(false);
+      lock(rf.capturing());
+      rf.lock(false);
       schedule(session);
     } catch (error) {
       if (current === session) { disconnect(); message(errorMessage(error)); }
@@ -117,5 +127,12 @@ export function createSession(config) {
       }));
     });
   }
-  return {connect, disconnect, diagnostics, settings};
+  function rfAction(action) {
+    const session = current;
+    if (!session || !session.online) return;
+    return run(session, () => rf[action](session.request, () => current === session));
+  }
+  return {connect, disconnect, diagnostics, settings,
+    rfStart: () => rfAction('start'), rfRefresh: () => rfAction('refresh'),
+    rfReplay: () => rfAction('replay')};
 }
