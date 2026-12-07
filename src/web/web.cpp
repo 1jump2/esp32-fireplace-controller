@@ -37,8 +37,14 @@ void Web::registerRoutes(WebServer& server, const PageSettings& settings) {
     }
     server.send(200, "text/html; charset=utf-8", page);
   });
+  registerAssets(server);
+}
+void Web::registerAssets(WebServer& server, AssetAccess allowed) {
   for (const auto& asset : WebAssets::assets) {
     const auto* entry = &asset;
-    server.on(asset.route, HTTP_GET, [&server, entry] { serve(server, *entry); });
+    server.on(asset.route, HTTP_GET, [&server, entry, allowed] {
+      if (allowed && !allowed()) { server.send(403); return; }
+      serve(server, *entry);
+    });
   }
 }

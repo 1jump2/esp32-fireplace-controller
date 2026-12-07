@@ -70,5 +70,6 @@
   "settings_mqtt_warning": "MQTT currently publishes status only. Broker authentication is required.",
   "settings_new_token": "New API access token",
   "settings_secret_hint": "Leave secret fields blank to retain existing values. Use the explicit removal option to clear a password.",
-  "settings_network_warning": "Network changes are not tested until restart. Keep your new token private. USB recovery is available if you lose access."
+  "settings_network_warning": "Network changes are not tested until restart. Keep your new token private. USB recovery is available if you lose access.",
+  "reconnecting": "Connection interrupted. Reconnecting…"
 }

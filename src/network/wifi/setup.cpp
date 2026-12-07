@@ -31,7 +31,7 @@ void headers() {
   server->sendHeader("Cache-Control", "no-store");
   server->sendHeader("X-Content-Type-Options", "nosniff");
   server->sendHeader("X-Frame-Options", "DENY");
-  server->sendHeader("Content-Security-Policy", "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+  server->sendHeader("Content-Security-Policy", "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
 }
 void reply(int status, const char* key) {
   size_t count;
@@ -101,6 +101,7 @@ bool Provisioning::begin(const Config& config, const Credentials& credentials) {
   server.reset(new WebServer(config.httpPort));
   const char* headersToCollect[] = {"Origin"};
   server->collectHeaders(headersToCollect, 1);
+  Web::registerAssets(*server, localRequest);
   server->on("/", HTTP_GET, page);
   server->on("/", HTTP_POST, submit);
   server->begin();

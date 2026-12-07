@@ -20,3 +20,8 @@ jobs:
           name: controller-firmware
           path: .pio/build/remote_non_irange/remote_non_irange-full.bin
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: controller-update
+          path: .pio/build/remote_non_irange/firmware.bin
+          if-no-files-found: error

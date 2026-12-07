@@ -10,5 +10,7 @@ struct PageSettings {
   size_t minTokenLength;
   size_t maxTokenLength;
 };
+using AssetAccess = bool (*)();
+void registerAssets(WebServer& server, AssetAccess allowed = nullptr);
 void registerRoutes(WebServer& server, const PageSettings& settings);
 }

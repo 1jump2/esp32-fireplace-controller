@@ -76,6 +76,7 @@
 <span data-key="unknown_field">{{lang.unknown_field}}</span>
 <span data-key="unknown_value">{{lang.unknown_value}}</span>
 <span data-key="unknown_command">{{lang.unknown_command}}</span>
+<span data-key="reconnecting">{{lang.reconnecting}}</span>
 </template>
 <script type="module" src="/assets/js/app.js"></script>
 </body>

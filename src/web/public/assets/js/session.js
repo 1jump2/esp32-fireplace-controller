@@ -20,11 +20,19 @@ export function createSession(config) {
     byId('connect').disabled = false;
     byId('token').disabled = false;
   }
+  function authRejected(error) {
+    return error instanceof InterfaceError && error.key === 'request_rejected' && error.values.status === 401;
+  }
   function schedule(session) {
     if (current !== session) return;
     session.timer = setTimeout(() => run(session, async () => {
       const state = await session.request('/state');
-      if (current === session) renderState(state);
+      if (current === session) {
+        renderState(state);
+        if (!session.online) message('');
+        session.online = true;
+        byId('connection').textContent = translate('connected');
+      }
     }), config.pollMs);
   }
   async function run(session, action) {
@@ -34,11 +42,18 @@ export function createSession(config) {
     lock(true);
     try { await action(); }
     catch (error) {
-      if (current === session) { disconnect(); message(errorMessage(error)); }
+      if (current === session) {
+        if (authRejected(error)) disconnect();
+        else {
+          session.online = false;
+          byId('connection').textContent = translate('reconnecting');
+        }
+        message(errorMessage(error));
+      }
     } finally {
       if (current === session) {
         session.busy = false;
-        lock(false);
+        lock(!session.online);
         schedule(session);
       }
     }
@@ -57,12 +72,14 @@ export function createSession(config) {
       if (current !== session) return;
       renderState(state);
       renderCommands(commands, command => run(session, async () => {
+        if (!session.online) return;
         try {
           const result = await session.request('/commands', {method: 'POST',
             headers: {'Content-Type': 'text/plain'}, body: command});
           if (result.transmitted !== true || result.command !== command) throw new InterfaceError('unconfirmed_response');
           if (current === session) message(translate('command_transmitted', {command: label('command_' + command.toLowerCase(), 'unknown_command')}));
         } catch (error) {
+          if (authRejected(error)) throw error;
           if (current === session) message(translate('command_uncertain'));
         }
         const next = await session.request('/state');
@@ -71,6 +88,7 @@ export function createSession(config) {
       byId('authenticated').hidden = false;
       showSettings();
       byId('connection').textContent = translate('connected');
+      session.online = true;
       session.busy = false;
       lock(false);
       schedule(session);
