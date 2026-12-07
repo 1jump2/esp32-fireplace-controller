@@ -185,11 +185,11 @@ RfLibrary::Result RfLibrary::save(uint16_t slot, uint32_t captureId, bool replac
   h.bandwidthKhz = c.bandwidthKhz; h.deviationKhz = c.deviationKhz; h.powerDbm = c.powerDbm;
   h.agc2 = c.agc2; h.agc1 = c.agc1; h.agc0 = c.agc0;
   if (previous.saved) memcpy(h.name, previous.name.c_str(), previous.name.length());
-  if (!validHeader(h, sizeof(h) + h.count * sizeof(int32_t))) return fail(Error::Invalid);
+  if (!validHeader(h, sizeof(h) + h.count * sizeof(int32_t))) return fail(Error::InvalidSignalConfig);
   std::unique_ptr<int32_t[]> waveform(new (std::nothrow) int32_t[h.count]);
   if (!waveform) return fail(Error::Storage);
   for (size_t i = 0; i < h.count; ++i) waveform[i] = Rf::capturePulse(i);
-  if (!Rf::validWaveform(waveform.get(), h.count, h.durationUs)) return fail(Error::Invalid);
+  if (!Rf::validWaveform(waveform.get(), h.count, h.durationUs)) return fail(Error::InvalidWaveform);
   return writeRecord(slot, h, waveform.get()) ? Result{} : fail(Error::Storage);
 }
 RfLibrary::Result RfLibrary::rename(uint16_t slot, const String& name) {

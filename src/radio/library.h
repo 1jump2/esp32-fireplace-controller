@@ -7,7 +7,7 @@ constexpr uint16_t initialSlots = 12;
 // Bound metadata and resource usage, not the original remote layout.
 constexpr uint16_t maxSlots = 256;
 constexpr size_t maxNameBytes = 64;
-enum class Error { None, Unavailable, Busy, Invalid, Empty, Conflict, Storage, Radio };
+enum class Error { None, Unavailable, Busy, Invalid, InvalidSignalConfig, InvalidWaveform, Empty, Conflict, Storage, Radio };
 struct Result {
   Error error = Error::None;
   Rf::Result radio{Rf::Error::None, CC1101::STATUS_OK};

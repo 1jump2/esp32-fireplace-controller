@@ -348,6 +348,8 @@ void librarySet() {
       case RfLibrary::Error::Conflict: error(409, "capture_or_slot_changed"); break;
       case RfLibrary::Error::Empty: error(404, "slot_empty"); break;
       case RfLibrary::Error::Invalid: error(400, "invalid_library_request"); break;
+      case RfLibrary::Error::InvalidSignalConfig: error(400, "invalid_signal_config"); break;
+      case RfLibrary::Error::InvalidWaveform: error(400, "invalid_waveform"); break;
       case RfLibrary::Error::Radio: rfError(result.radio); break;
       default: error(503, "library_storage_unavailable"); break;
     }

@@ -16,7 +16,7 @@
   "connecting": "Connecting",
   "connected": "Connected",
   "invalid_interface": "Invalid interface parameters",
-  "request_rejected": "Request rejected (HTTP {status})",
+  "request_rejected": "Request rejected (HTTP {status}){detail}",
   "request_failed": "Request failed. Check the connection.",
   "invalid_state": "Invalid state response",
   "invalid_capabilities": "Invalid capabilities",

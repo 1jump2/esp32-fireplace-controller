@@ -1,4 +1,5 @@
 #include "radio.h"
+#include "waveform.h"
 #include "../diagnostics/diagnostics.h"
 #include "../config/hardware.h"
 #include <Arduino.h>
@@ -392,16 +393,8 @@ Rf::Result Rf::replay(uint32_t captureId) {
 }
 
 bool Rf::validWaveform(const int32_t* waveform, size_t count, uint32_t durationUs) {
-  if (!waveform || count < 2 || count > maxPulses || !durationUs ||
-      durationUs > CaptureLimits::maxDurationMs * 1000UL) return false;
-  uint32_t sum = 0;
-  for (size_t i = 0; i < count; ++i) {
-    const auto length = pulseLength(waveform[i]);
-    if (!length || length > durationUs - sum) return false;
-    if (i && (waveform[i] > 0) == (waveform[i-1] > 0)) return false;
-    sum += length;
-  }
-  return sum == durationUs;
+  return Waveform::valid(waveform, count, durationUs, maxPulses,
+    CaptureLimits::maxDurationMs * 1000UL);
 }
 
 Rf::Result Rf::replayWaveform(const RawConfig& settings, const int32_t* waveform, size_t count, uint32_t durationUs) {
