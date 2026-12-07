@@ -3,6 +3,7 @@ import {translate, InterfaceError} from './language.js';
 
 export function createLibraryPanel(rf, execute) {
   let data, selection, locked = true;
+  let feedback = '';
   const cards = new Map();
   const button = (text, action) => {
     const el = document.createElement('button');
@@ -36,7 +37,7 @@ export function createLibraryPanel(rf, execute) {
       byId('library-selected').textContent = translate(key, {slot: selection.slot});
     }
     byId('library-status').textContent = data && !data.available ? translate('library_unavailable') :
-      rf.capturing() && selection ? byId('rf-status').textContent : '';
+      rf.capturing() && selection ? byId('rf-status').textContent : feedback;
   }
   function render(next) {
     if (!next || typeof next.available !== 'boolean' || !Number.isInteger(next.slot_count) ||
@@ -86,13 +87,14 @@ export function createLibraryPanel(rf, execute) {
       const replace = previous?.saved || previous?.damaged;
       if (replace && !window.confirm(translate('library_replace_confirm', {slot}))) return;
       await mutate(request, active, new URLSearchParams({action,slot,capture_id:selection.id,replace:replace?'1':'0'}));
-      if (active()) { selection = undefined; message(translate('library_saved_message',{slot})); sync(); }
+      if (active()) { selection = undefined; feedback = translate('library_saved_message',{slot}); message(feedback); sync(); }
       return;
     }
     const current = item(slot);
     if (!Number.isInteger(slot) || slot < 1 || slot > data.slot_count) return;
     if (action === 'learn') {
       selection = undefined;
+      feedback = '';
       const id = await rf.start(request, active);
       if (active() && id) { selection = {slot,id}; sync(); }
       return;
@@ -107,17 +109,18 @@ export function createLibraryPanel(rf, execute) {
       if (!window.confirm(translate('library_clear_confirm',{slot}))) return;
     } else if (action === 'replay') {
       if (!current?.saved || !window.confirm(translate('library_replay_confirm',{slot}))) return;
+      body.set('revision', String(current.revision));
       const result = await request('/rf/library',{method:'POST',
         headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:body.toString()});
       if (result.slot !== slot || result.transmitted !== true) throw new InterfaceError('unconfirmed_response');
-      if (active()) message(translate('rf_sent'));
+      if (active()) { feedback = translate('rf_sent'); message(feedback); sync(); }
       return;
     } else return;
     await mutate(request,active,body);
   }
-  function clear() { data = selection = undefined; cards.clear(); byId('library-grid').replaceChildren(); sync(true); }
+  function clear() { feedback = ''; data = selection = undefined; cards.clear(); byId('library-grid').replaceChildren(); sync(true); }
   byId('library-add').addEventListener('click', () => execute('expand'));
   byId('library-save').addEventListener('click', () => execute('save'));
   byId('library-cancel').addEventListener('click', () => { selection = undefined; sync(); });
-  return {load, action, clear, sync};
+  return {load, action, clear, sync, report: value => { feedback = value; sync(); }};
 }

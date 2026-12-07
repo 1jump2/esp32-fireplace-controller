@@ -17,6 +17,7 @@ struct Slot {
   bool saved = false;
   bool damaged = false;
   String name;
+  uint32_t revision = 0;
   uint32_t count = 0;
   uint32_t durationUs = 0;
 };
@@ -28,5 +29,5 @@ Result expand();
 Result save(uint16_t slot, uint32_t captureId, bool replace);
 Result rename(uint16_t slot, const String& name);
 Result clear(uint16_t slot);
-Result replay(uint16_t slot);
+Result replay(uint16_t slot, uint32_t revision);
 }

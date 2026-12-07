@@ -35,8 +35,6 @@
 <h2>{{lang.library_title}}</h2>
 <p>{{lang.library_hint}}</p>
 <p id="library-status" role="status" aria-live="polite"></p>
-<div id="library-grid"></div>
-<button type="button" id="library-add" disabled>{{lang.library_add}}</button>
 <div id="library-editor" hidden>
 <p id="library-selected" role="status"></p>
 <div class="rf-actions">
@@ -44,6 +42,8 @@
 <button type="button" id="library-cancel">{{lang.library_cancel}}</button>
 </div>
 </div>
+<div id="library-grid"></div>
+<button type="button" id="library-add" disabled>{{lang.library_add}}</button>
 </section>
 <section>
 <h2>{{lang.rf_title}}</h2>

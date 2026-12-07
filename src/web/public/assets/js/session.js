@@ -67,7 +67,7 @@ export function createSession(config) {
     catch (error) {
       if (current === session) {
         if (authRejected(error)) disconnect();
-        else {
+        else if (!(error instanceof InterfaceError && error.key === 'request_rejected' && error.values.status >= 400 && error.values.status < 500)) {
           session.online = false;
           byId('connection').textContent = translate('reconnecting');
         }
@@ -153,7 +153,17 @@ export function createSession(config) {
   function libraryAction(action, slot) {
     const session = current;
     if (!session || !session.online) return;
-    return run(session, () => library.action(session.request, () => current === session, action, slot));
+    return run(session, async () => {
+      try { await library.action(session.request, () => current === session, action, slot); }
+      catch (error) {
+        if (current === session) {
+          library.report(errorMessage(error));
+          if (error instanceof InterfaceError && error.key === 'request_rejected' && error.values.status === 409 && !rf.capturing())
+            await library.load(session.request, () => current === session);
+        }
+        throw error;
+      }
+    });
   }
   function rfAction(action) {
     const session = current;

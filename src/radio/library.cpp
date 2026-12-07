@@ -154,7 +154,7 @@ RfLibrary::Slot RfLibrary::inspect(uint16_t slot) {
   File file = LittleFS.open(name.c_str(), FILE_READ);
   Header h{};
   if (!readHeader(file, h)) { out.damaged = true; return out; }
-  out.saved = true; out.name = h.name; out.count = h.count; out.durationUs = h.durationUs;
+  out.saved = true; out.revision = h.checksum; out.name = h.name; out.count = h.count; out.durationUs = h.durationUs;
   return out;
 }
 RfLibrary::Result RfLibrary::expand() {
@@ -211,13 +211,14 @@ RfLibrary::Result RfLibrary::clear(uint16_t slot) {
   if (LittleFS.exists(name.c_str()) && !LittleFS.remove(name.c_str())) return fail(Error::Storage);
   return {};
 }
-RfLibrary::Result RfLibrary::replay(uint16_t slot) {
+RfLibrary::Result RfLibrary::replay(uint16_t slot, uint32_t revision) {
   const auto allowed = guard(slot);
   if (!allowed.ok()) return allowed;
   if (!LittleFS.exists(path(slot).c_str())) return fail(Error::Empty);
   Header h{};
   std::unique_ptr<int32_t[]> waveform;
   if (!readRecord(slot, h, waveform)) return fail(Error::Storage);
+  if (h.checksum != revision) return fail(Error::Conflict);
   const auto result = Rf::replayWaveform(settings(h), waveform.get(), h.count, h.durationUs);
   return result.ok() ? Result{} : Result{Error::Radio, result};
 }

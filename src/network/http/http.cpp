@@ -305,7 +305,7 @@ void sendLibrary() {
       first = false;
       json += String("{\"slot\":") + i + ",\"saved\":" + (slot.saved ? "true" : "false")
         + ",\"damaged\":" + (slot.damaged ? "true" : "false")
-        + ",\"name\":" + jsonName(slot.name) + ",\"count\":" + slot.count
+        + ",\"name\":" + jsonName(slot.name) + ",\"revision\":" + slot.revision + ",\"count\":" + slot.count
         + ",\"duration_us\":" + slot.durationUs + "}";
     }
   }
@@ -316,7 +316,7 @@ void librarySet() {
   if (!authorized()) return;
   if (server->header("Content-Type") != "application/x-www-form-urlencoded") { error(415, "expected_form"); return; }
   const auto action = server->arg("action");
-  const auto expected = action == "expand" ? 1 : action == "save" ? 4 : action == "rename" ? 3 : 2;
+  const auto expected = action == "expand" ? 1 : action == "save" ? 4 : (action == "rename" || action == "replay") ? 3 : 2;
   if (server->args() != expected || !server->hasArg("action")) { error(400, "invalid_library_request"); return; }
   for (int i = 0; i < server->args(); ++i)
     for (int j = 0; j < i; ++j)
@@ -335,7 +335,11 @@ void librarySet() {
     result = RfLibrary::save(slot, captureId, server->arg("replace") == "1");
   } else if (action == "rename" && server->hasArg("name")) result = RfLibrary::rename(slot, server->arg("name"));
   else if (action == "clear") result = RfLibrary::clear(slot);
-  else if (action == "replay") result = RfLibrary::replay(slot);
+  else if (action == "replay") {
+    uint32_t revision;
+    if (!unsignedField(server->arg("revision"), revision)) { error(400, "invalid_library_request"); return; }
+    result = RfLibrary::replay(slot, revision);
+  }
   else { error(400, "invalid_library_request"); return; }
   if (action == "replay" && (result.ok() || result.error == RfLibrary::Error::Radio)) recordRawOutcome(result.radio);
   if (!result.ok()) {
