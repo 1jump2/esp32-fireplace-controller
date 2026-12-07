@@ -3,7 +3,8 @@
 #include "../config/hardware.h"
 #include <Arduino.h>
 #include <driver/gpio.h>
-#include <driver/rmt.h>
+#include <driver/rmt_tx.h>
+#include <driver/rmt_encoder.h>
 #include <memory>
 #include <new>
 
@@ -24,7 +25,7 @@ constexpr uint32_t historyUs = 5000;
 constexpr uint32_t rssiSampleUs = 1000;
 constexpr uint32_t rxSettlingUs = 5000;
 constexpr uint32_t maxRmtDuration = 32767;
-constexpr rmt_channel_t replayChannel = RMT_CHANNEL_0;
+constexpr uint32_t replayResolutionHz = 1000000;
 struct Edge { int32_t pulse; uint32_t endUs; };
 Edge history[historyCapacity];
 int32_t pulses[maxPulses];
@@ -283,7 +284,7 @@ Rf::Result Rf::replay(uint32_t captureId) {
   // Split longer durations into RMT's 15-bit fields without changing level.
   // The total size is bounded by the captured pulse count and duration.
   const size_t maxFields = capture.count + capture.durationUs / maxRmtDuration + 2;
-  std::unique_ptr<rmt_item32_t[]> items(new (std::nothrow) rmt_item32_t[(maxFields + 1) / 2]{});
+  std::unique_ptr<rmt_symbol_word_t[]> items(new (std::nothrow) rmt_symbol_word_t[(maxFields + 1) / 2]{});
   if (!items) return result(Error::DriverError);
   size_t fields = 0;
   for (size_t i = 0; i < capture.count; ++i) {
@@ -305,35 +306,44 @@ Rf::Result Rf::replay(uint32_t captureId) {
   }
   // GDO0 is the asynchronous TX input. Do not drive against an RX output.
   radio.writeRegField(CC1101_REG_IOCFG0, GDO_CFG_HIGH_Z, 5, 0);
-  rmt_config_t config = RMT_DEFAULT_CONFIG_TX(static_cast<gpio_num_t>(Hardware::gdo0), replayChannel);
-  config.clk_div = 80; // 80 MHz APB / 80 = 1 microsecond per tick (ESP32).
-  config.mem_block_num = 2;
-  config.tx_config.carrier_en = false;
-  config.tx_config.loop_en = false;
-  config.tx_config.idle_output_en = true;
-  config.tx_config.idle_level = RMT_IDLE_LEVEL_LOW;
-  bool installed = false;
-  bool ok = rmt_config(&config) == ESP_OK;
+  rmt_channel_handle_t channel = nullptr;
+  rmt_encoder_handle_t encoder = nullptr;
+  rmt_tx_channel_config_t config{};
+  config.gpio_num = static_cast<gpio_num_t>(Hardware::gdo0);
+  config.clk_src = RMT_CLK_SRC_DEFAULT;
+  config.resolution_hz = replayResolutionHz;
+  config.mem_block_symbols = 2 * SOC_RMT_MEM_WORDS_PER_CHANNEL;
+  config.trans_queue_depth = 1;
+  rmt_copy_encoder_config_t encoderConfig{};
+  rmt_transmit_config_t transmitConfig{}; // Single transmission, idle low.
+  bool enabled = false;
+  bool ok = rmt_new_tx_channel(&config, &channel) == ESP_OK;
+  if (ok) ok = rmt_new_copy_encoder(&encoderConfig, &encoder) == ESP_OK;
   if (ok) {
-    installed = rmt_driver_install(replayChannel, 0, 0) == ESP_OK;
-    ok = installed;
-  }
-  if (ok) {
-    uint32_t counterHz = 0;
-    ok = rmt_get_counter_clock(replayChannel, &counterHz) == ESP_OK && counterHz == 1000000;
+    enabled = rmt_enable(channel) == ESP_OK;
+    ok = enabled;
   }
   if (ok) ok = transition(CC1101_CMD_TX, 0x13);
   if (ok) {
-    ok = rmt_write_items(replayChannel, items.get(), (fields + 1) / 2, false) == ESP_OK;
-    if (ok) ok = rmt_wait_tx_done(replayChannel,
-      pdMS_TO_TICKS((capture.durationUs + 999) / 1000 + transitionTimeoutMs)) == ESP_OK;
+    ok = rmt_transmit(channel, encoder, items.get(),
+      ((fields + 1) / 2) * sizeof(rmt_symbol_word_t), &transmitConfig) == ESP_OK;
+    if (ok) ok = rmt_tx_wait_all_done(channel,
+      (capture.durationUs + 999) / 1000 + transitionTimeoutMs) == ESP_OK;
   }
-  // On any error, stop RF before releasing the RMT pin.
+  // End RF before releasing the waveform generator. Disabling the channel
+  // also stops a transaction that timed out.
   const bool idle = transition(CC1101_CMD_IDLE, 0x01);
-  if (installed) {
-    rmt_tx_stop(replayChannel);
-    if (rmt_driver_uninstall(replayChannel) != ESP_OK) ok = false;
+  bool stopped = !enabled || rmt_disable(channel) == ESP_OK;
+  bool released = stopped && (!channel || rmt_del_channel(channel) == ESP_OK);
+  if (released && encoder && rmt_del_encoder(encoder) != ESP_OK) ok = false;
+  if (!released) {
+    // Do not free a buffer still potentially referenced by the peripheral.
+    // Fail closed until reboot rather than attempt another transmission.
+    (void)items.release();
+    available = false;
+    ok = false;
   }
+  gpio_reset_pin(static_cast<gpio_num_t>(Hardware::gdo0));
   const bool restored = restorePacketMode();
   if (!idle || !restored) available = false;
   return result(ok && idle && restored ? Error::None : Error::DriverError);
