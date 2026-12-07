@@ -24,6 +24,7 @@
 <section>
 <h2>{{lang.appliance_state}}</h2>
 <dl id="state-values"></dl>
+<button type="button" id="refresh-state" disabled>{{lang.refresh_state}}</button>
 <small>{{lang.transmission_warning}}</small>
 </section>
 <section>
@@ -134,7 +135,6 @@
 <span data-key="unknown_field">{{lang.unknown_field}}</span>
 <span data-key="unknown_value">{{lang.unknown_value}}</span>
 <span data-key="unknown_command">{{lang.unknown_command}}</span>
-<span data-key="reconnecting">{{lang.reconnecting}}</span>
 <span data-key="rf_title">{{lang.rf_title}}</span>
 <span data-key="rf_instructions">{{lang.rf_instructions}}</span>
 <span data-key="rf_start">{{lang.rf_start}}</span>
@@ -207,6 +207,8 @@
 <span data-key="library_child_name_prompt">{{lang.library_child_name_prompt}}</span>
 <span data-key="library_child_clear_confirm">{{lang.library_child_clear_confirm}}</span>
 <span data-key="library_child_replace_confirm">{{lang.library_child_replace_confirm}}</span>
+<span data-key="connection_interrupted">{{lang.connection_interrupted}}</span>
+<span data-key="rf_status_uncertain">{{lang.rf_status_uncertain}}</span>
 </template>
 <script type="module" src="/assets/js/app.js"></script>
 </body>

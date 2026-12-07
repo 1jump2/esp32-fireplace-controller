@@ -8,10 +8,10 @@ export function createRfPanel() {
   let supported = false;
   const capturing = () => ['calibrating', 'armed', 'receiving'].includes(capture?.status);
   const replayable = () => capture?.status === 'complete' && capture.id > 0 && capture.count > 0;
-  function lock(value) {
+  function lock(value, refreshAllowed = !value) {
     locked = value;
     byId('rf-start').disabled = locked || !supported || capturing();
-    byId('rf-refresh').disabled = locked;
+    byId('rf-refresh').disabled = !refreshAllowed;
     byId('rf-replay').disabled = locked || !replayable();
     byId('rf-config-fields').disabled = locked || !configured || !supported || capturing();
   }
@@ -19,8 +19,10 @@ export function createRfPanel() {
     if (!data || !Number.isSafeInteger(data.id) || typeof data.status !== 'string')
       throw new InterfaceError('rf_invalid');
     capture = data;
-    byId('rf-status').textContent = label('rf_' + data.status, 'rf_unknown');
-    byId('rf-details').textContent = data.status !== 'empty' ? JSON.stringify(data, null, 2) : '';
+    const status = label('rf_' + data.status, 'rf_unknown');
+    if (byId('rf-status').textContent !== status) byId('rf-status').textContent = status;
+    const details = data.status !== 'empty' ? JSON.stringify(data, null, 2) : '';
+    if (byId('rf-details').textContent !== details) byId('rf-details').textContent = details;
     lock(locked);
   }
   function clear() {
@@ -83,10 +85,14 @@ export function createRfPanel() {
         headers: {'Content-Type': 'text/plain'}, body: String(id)});
       if (result.id !== id || result.transmitted !== true) throw new InterfaceError('unconfirmed_response');
       if (active()) message(translate('rf_sent'));
+      return true;
     } catch (error) {
       if (active()) message(translate('rf_uncertain'));
       throw error;
     }
   }
-  return {clear, lock, capturing, refresh, start, replay, loadConfig, configure, currentCapture: () => capture};
+  function markUncertain() {
+    if (capturing()) byId('rf-status').textContent = translate('rf_status_uncertain');
+  }
+  return {clear, lock, capturing, refresh, start, replay, loadConfig, configure, markUncertain, currentCapture: () => capture};
 }

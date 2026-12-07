@@ -23,66 +23,84 @@ export function createSession(config) {
     byId('state-values').replaceChildren();
     byId('details').textContent = '';
     byId('connection').textContent = translate('disconnected');
+    byId('refresh-state').disabled = true;
     byId('connect').disabled = false;
     byId('token').disabled = false;
   }
   function authRejected(error) {
     return error instanceof InterfaceError && error.key === 'request_rejected' && error.values.status === 401;
   }
+  function sync(session) {
+    const unavailable = session.busy || !session.online;
+    lock(unavailable || rf.capturing());
+    rf.lock(unavailable, !session.busy);
+    library.sync(unavailable);
+    byId('refresh-state').disabled = session.busy || rf.capturing();
+  }
   function schedule(session) {
-    if (current !== session) return;
-    session.timer = setTimeout(() => run(session, async () => {
-      const state = await session.request('/state');
-      if (current === session) {
-        renderState(state);
-        await rf.refresh(session.request, () => current === session);
-        if (current !== session) return;
-        if (!session.online) message('');
-        session.online = true;
-        byId('connection').textContent = translate('connected');
-      }
-    }, true), rf.capturing() ? Math.min(config.pollMs, 500) : config.pollMs);
+    clearTimeout(session.timer);
+    // No idle polling. Capture status alone is time-sensitive.
+    if (current !== session || !session.online || session.busy || !rf.capturing()) return;
+    session.timer = setTimeout(() => run(session, () =>
+      rf.refresh(session.request, () => current === session), true), Math.min(config.pollMs, 200));
+  }
+  function online(session) {
+    session.online = true;
+    byId('connection').textContent = translate('connected');
+  }
+  function offline(session) {
+    session.online = false;
+    byId('connection').textContent = translate('connection_interrupted');
+    rf.markUncertain();
+  }
+  async function refreshState(session) {
+    const state = await session.request('/state');
+    if (current === session) renderState(state);
+  }
+  async function refreshAll(session) {
+    const active = () => current === session;
+    await rf.refresh(session.request, active);
+    if (!active()) return;
+    // During capture, only read its status. Avoid competing requests.
+    if (!rf.capturing()) {
+      await refreshState(session);
+      await library.load(session.request, active);
+    }
   }
   async function run(session, action, background = false) {
     if (current !== session) return;
-    // A user action arriving during a poll waits for that read to finish.
-    // Reserve one action only; never queue repeated command clicks.
+    // Capture polling must not disable the interface or queue a transmission.
+    // A manual status refresh can wait for the one outstanding status read.
     if (session.busy) {
       if (background || !session.pollDone || session.pendingAction) return;
       session.pendingAction = true;
       try { await session.pollDone; }
       finally { session.pendingAction = false; }
-      if (current !== session || !session.online || session.busy) return;
+      if (current !== session || session.busy) return;
     }
     clearTimeout(session.timer);
     session.busy = true;
     let finishPoll;
     if (background) session.pollDone = new Promise(resolve => { finishPoll = resolve; });
-    else {
-      lock(true);
-      rf.lock(true);
-      library.sync(true);
-    }
-    try { await action(); }
-    catch (error) {
+    else sync(session);
+    try {
+      await action();
+      if (current === session) online(session);
+    } catch (error) {
       if (current === session) {
         if (authRejected(error)) disconnect();
-        else if (!(error instanceof InterfaceError && error.key === 'request_rejected' && error.values.status >= 400 && error.values.status < 500)) {
-          session.online = false;
-          byId('connection').textContent = translate('reconnecting');
-        }
+        else if (!(error instanceof InterfaceError && error.key === 'request_rejected' && error.values.status >= 400 && error.values.status < 500))
+          offline(session);
         message(errorMessage(error));
       }
     } finally {
       session.pollDone = undefined;
-      if (finishPoll) finishPoll();
       if (current === session) {
         session.busy = false;
-        lock(!session.online || rf.capturing());
-        rf.lock(!session.online);
-        library.sync(!session.online);
+        sync(session);
         schedule(session);
       }
+      if (finishPoll) finishPoll();
     }
   }
   async function connect(token) {
@@ -109,8 +127,7 @@ export function createSession(config) {
           if (authRejected(error)) throw error;
           if (current === session) message(translate('command_uncertain'));
         }
-        const next = await session.request('/state');
-        if (current === session) renderState(next);
+        await refreshState(session);
       }));
       await rf.loadConfig(session.request, () => current === session);
       await library.load(session.request, () => current === session);
@@ -118,12 +135,9 @@ export function createSession(config) {
       if (current !== session) return;
       byId('authenticated').hidden = false;
       showSettings();
-      byId('connection').textContent = translate('connected');
-      session.online = true;
+      online(session);
       session.busy = false;
-      lock(rf.capturing());
-      rf.lock(false);
-      library.sync(false);
+      sync(session);
       schedule(session);
     } catch (error) {
       if (current === session) { disconnect(); message(errorMessage(error)); }
@@ -131,7 +145,7 @@ export function createSession(config) {
   }
   function diagnostics() {
     const session = current;
-    if (!session) return;
+    if (!session || !session.online || rf.capturing()) return;
     return run(session, async () => {
       const data = await session.request('/diagnostics');
       if (current === session) byId('details').textContent = JSON.stringify(data, null, 2);
@@ -139,7 +153,7 @@ export function createSession(config) {
   }
   function settings() {
     const session = current;
-    if (!session) return;
+    if (!session || !session.online || rf.capturing()) return;
     return run(session, async () => {
       const html = await session.request('/settings', {}, true);
       if (current !== session) return;
@@ -154,7 +168,10 @@ export function createSession(config) {
     const session = current;
     if (!session || !session.online) return;
     return run(session, async () => {
-      try { await library.action(session.request, () => current === session, action, slot, captureId, child, newName); }
+      try {
+        const transmitted = await library.action(session.request, () => current === session, action, slot, captureId, child, newName);
+        if (transmitted && current === session) await refreshState(session);
+      }
       catch (error) {
         if (current === session) {
           library.report(errorMessage(error));
@@ -167,10 +184,18 @@ export function createSession(config) {
   }
   function rfAction(action) {
     const session = current;
-    if (!session || !session.online) return;
-    return run(session, () => rf[action](session.request, () => current === session));
+    if (!session || (!session.online && action !== 'refresh')) return;
+    return run(session, async () => {
+      if (action === 'refresh') return refreshAll(session);
+      const transmitted = await rf[action](session.request, () => current === session);
+      if (action === 'replay' && transmitted && current === session) await refreshState(session);
+    });
   }
   return {connect, disconnect, diagnostics, settings,
+    refreshState: () => {
+      const session = current;
+      if (session && !rf.capturing()) return run(session, () => refreshAll(session));
+    },
     rfStart: () => rfAction('start'), rfRefresh: () => rfAction('refresh'),
     rfReplay: () => rfAction('replay'),
     rfConfigure: action => {

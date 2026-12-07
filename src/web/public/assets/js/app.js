@@ -20,6 +20,7 @@ async function initialize() {
     });
     byId('disconnect').addEventListener('click', () => { session.disconnect(); message(translate('disconnected')); });
     byId('diagnostics').addEventListener('click', session.diagnostics);
+    byId('refresh-state').addEventListener('click', session.refreshState);
     byId('settings-load').addEventListener('click', session.settings);
     byId('rf-start').addEventListener('click', session.rfStart);
     byId('rf-refresh').addEventListener('click', session.rfRefresh);

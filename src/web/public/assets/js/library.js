@@ -178,7 +178,7 @@ export function createLibraryPanel(rf, execute) {
       if (result.slot !== slot || result.child !== child || result.transmitted !== true)
         throw new InterfaceError('unconfirmed_response');
       if (active()) { feedback = translate('rf_sent'); message(feedback); sync(); }
-      return;
+      return true;
     } else return;
     await mutate(request,active,body);
   }
