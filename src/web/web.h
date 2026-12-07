@@ -9,6 +9,7 @@ struct PageSettings {
   uint32_t requestTimeoutMs;
   size_t minTokenLength;
   size_t maxTokenLength;
+  String accessToken;
 };
 using AssetAccess = bool (*)();
 void registerAssets(WebServer& server, AssetAccess allowed = nullptr);

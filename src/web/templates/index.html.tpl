@@ -14,7 +14,7 @@
 <h2>{{lang.access}}</h2>
 <form id="access">
 <label for="token">{{lang.access_token}}</label>
-<input id="token" type="password" autocomplete="off" required minlength="{{min_token_length}}" maxlength="{{max_token_length}}" disabled>
+<input id="token" value="{{access_token}}" type="password" autocomplete="off" required minlength="{{min_token_length}}" maxlength="{{max_token_length}}" disabled>
 <button type="submit" id="connect" disabled>{{lang.connect}}</button>
 <button type="button" id="disconnect">{{lang.disconnect}}</button>
 </form>

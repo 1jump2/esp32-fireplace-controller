@@ -23,6 +23,11 @@ async function initialize() {
     byId('settings-load').addEventListener('click', session.settings);
     input.disabled = false;
     byId('connect').disabled = false;
+    if (input.value) {
+      const token = input.value;
+      input.value = '';
+      session.connect(token);
+    }
   } catch (error) {
     message(errorMessage(error));
   }

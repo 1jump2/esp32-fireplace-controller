@@ -21,6 +21,7 @@ void Web::registerRoutes(WebServer& server, const PageSettings& settings) {
     const Template::Variable variables[] = {
       {"device_name", settings.deviceName}, {"api_base", settings.apiBase},
       {"poll_ms", String(settings.pollMs)}, {"request_timeout_ms", String(settings.requestTimeoutMs)},
+      {"access_token", settings.accessToken},
       {"min_token_length", String(settings.minTokenLength)}, {"max_token_length", String(settings.maxTokenLength)}
     };
     size_t languageCount = 0;

@@ -140,7 +140,7 @@ void Http::begin(const Config& config, const Credentials& credentials) {
   const char* headers[] = {"Authorization", "Content-Type"};
   server->collectHeaders(headers, 2);
   Web::registerRoutes(*server, {config.deviceName, config.webLanguage, api, config.webPollMs,
-    config.webRequestTimeoutMs, AuthPolicy::minTokenLength, AuthPolicy::maxTokenLength});
+    config.webRequestTimeoutMs, AuthPolicy::minTokenLength, AuthPolicy::maxTokenLength, token});
   server->on(String(api) + "/state", HTTP_GET, state);
   server->on(String(api) + "/capabilities", HTTP_GET, capabilities);
   server->on(String(api) + "/diagnostics", HTTP_GET, [] {
