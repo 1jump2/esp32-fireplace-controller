@@ -131,7 +131,6 @@
   "library_name_prompt": "Name for Button {slot} (blank restores the number)",
   "library_clear_confirm": "Clear the saved signal for Button {slot}?",
   "library_replace_confirm": "Replace the saved signal for Button {slot}?",
-  "library_replay_confirm": "Transmit Button {slot} once? The fireplace may switch on or change heating.",
   "library_invalid": "Invalid command library response",
   "library_pulses": "Capture data",
   "library_assign": "Assign to button",

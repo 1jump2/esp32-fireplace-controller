@@ -10,7 +10,7 @@ class Node {
 const elements = new Map();
 const keys = ['library_button','library_saved','library_empty','library_damaged','library_choose_slot',
   'library_rename','library_clear','library_unavailable','library_saved_message',
-  'library_replay_confirm','library_replace_confirm','rf_sent'];
+  'library_replace_confirm','rf_sent'];
 globalThis.document = {
   getElementById(id) {
     if (!elements.has(id)) elements.set(id,new Node());
@@ -75,6 +75,8 @@ test('assign an existing capture to a numbered button, without starting another 
   await panel.action(request,active,'save',3,5);
   assert.equal(saves,1);
   assert.equal(grid.children[2].children[0].disabled,false);
+  // Normal saved-button presses must not prompt for confirmation.
+  window.confirm = () => { throw new Error('Unexpected replay confirmation'); };
   await panel.action(request,active,'replay',3);
   assert.equal(replayed,'42');
 });

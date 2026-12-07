@@ -103,7 +103,7 @@ export function createLibraryPanel(rf, execute) {
     } else if (action === 'clear') {
       if (!window.confirm(translate('library_clear_confirm',{slot}))) return;
     } else if (action === 'replay') {
-      if (!current?.saved || !window.confirm(translate('library_replay_confirm',{slot}))) return;
+      if (!current?.saved) return;
       body.set('revision', String(current.revision));
       const result = await request('/rf/library',{method:'POST',
         headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:body.toString()});

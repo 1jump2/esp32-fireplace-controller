@@ -189,7 +189,6 @@
 <span data-key="library_name_prompt">{{lang.library_name_prompt}}</span>
 <span data-key="library_clear_confirm">{{lang.library_clear_confirm}}</span>
 <span data-key="library_replace_confirm">{{lang.library_replace_confirm}}</span>
-<span data-key="library_replay_confirm">{{lang.library_replay_confirm}}</span>
 <span data-key="library_invalid">{{lang.library_invalid}}</span>
 <span data-key="library_pulses">{{lang.library_pulses}}</span>
 <span data-key="library_assign">{{lang.library_assign}}</span>
