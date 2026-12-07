@@ -54,6 +54,13 @@ volatile bool previousHigh = false;
 portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
 constexpr uint32_t captureMs = 2000;
 uint32_t started = 0;
+uint32_t waiting = 0;
+constexpr uint32_t waitMs = 10000;
+int baseline = -100;
+int peak = -128;
+int trigger = -80;
+int rssiDbm(uint8_t raw) { return int(int8_t(raw)) / 2 - 74; }
+
 bool ready = false;
 
 void IRAM_ATTR edge() {
@@ -105,30 +112,61 @@ void setup() {
     && part == 0 && ver != 0 && ver != 0xFF && configureReceiver();
   if (!ready) { Serial.println("Receiver initialization failed"); return; }
   attachInterrupt(digitalPinToInterrupt(Hardware::gdo0), edge, CHANGE);
-  Serial.println("RX ready. Type c to capture 2 seconds, then press remote.");
+  Serial.println("RX ready. Type c, wait for ARMED, then press remote. Type b for background RSSI.");
 }
 
 void loop() {
   if (!ready) { delay(100); return; }
-  if (Serial.available() && Serial.read() == 'c' && !started) {
-    Serial.println("CAPTURE START");
-    portENTER_CRITICAL(&mux);
-    count = 0; overflow = false;
-    lastEdge = micros(); previousHigh = digitalRead(Hardware::gdo0);
-    armed = true;
-    portEXIT_CRITICAL(&mux);
-    started = millis();
-  }
-  if (started && millis() - started >= captureMs) {
-    portENTER_CRITICAL(&mux);
-    armed = false;
-    portEXIT_CRITICAL(&mux);
-    Serial.printf("CAPTURE count=%u overflow=%u signed_us\n", count, overflow);
-    for (uint16_t i = 0; i < count; ++i) {
-      Serial.printf("%ld%s", long(pulses[i]), (i + 1) % 16 == 0 ? "\n" : ",");
+  uint8_t raw = 0;
+  if (!readStatus(0x34, raw)) { delay(1); return; }
+  const int signal = rssiDbm(raw);
+  if (Serial.available() && !started && !waiting) {
+    const int command = Serial.read();
+    if (command == 'c' || command == 'b') {
+      baseline = -128;
+      const uint32_t begin = millis();
+      while (millis() - begin < 500) {
+        if (readStatus(0x34, raw)) baseline = max(baseline, rssiDbm(raw));
+        delay(2);
+      }
+      trigger = baseline + 10;
+      Serial.printf("Background peak=%d dBm; trigger=%d dBm\r\n", baseline, trigger);
+      if (command == 'c') {
+        peak = -128;
+        waiting = millis();
+        Serial.println("ARMED");
+      }
     }
-    Serial.println("\nCAPTURE END");
-    started = 0;
+  }
+  if (waiting) {
+    peak = max(peak, signal);
+    if (signal >= trigger) {
+      portENTER_CRITICAL(&mux);
+      count = 0; overflow = false;
+      lastEdge = micros(); previousHigh = digitalRead(Hardware::gdo0);
+      armed = true;
+      portEXIT_CRITICAL(&mux);
+      started = millis();
+      waiting = 0;
+      Serial.printf("CAPTURE START RSSI=%d dBm\r\n", signal);
+    } else if (millis() - waiting >= waitMs) {
+      Serial.printf("NO TRIGGER peak=%d dBm\r\n", peak);
+      waiting = 0;
+    }
+  }
+  if (started) {
+    peak = max(peak, signal);
+    if (millis() - started >= captureMs || overflow) {
+      portENTER_CRITICAL(&mux);
+      armed = false;
+      portEXIT_CRITICAL(&mux);
+      Serial.printf("CAPTURE count=%u overflow=%u peak=%d dBm signed_us\r\n", count, overflow, peak);
+      for (uint16_t i = 0; i < count; ++i) {
+        Serial.printf("%ld%s", long(pulses[i]), (i + 1) % 12 == 0 ? "\r\n" : ",");
+      }
+      Serial.println("\r\nCAPTURE END");
+      started = 0;
+    }
   }
   delay(1);
 }
