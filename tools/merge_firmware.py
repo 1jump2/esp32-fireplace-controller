@@ -6,8 +6,9 @@ import subprocess
 
 
 def merge_firmware(source, target, env):
-    platform = env.PioPlatform()
-    tool = Path(platform.get_package_dir("tool-esptoolpy")) / "esptool.py"
+    tool = env.subst("$UPLOADER")
+    if not tool or not Path(tool).is_file():
+        raise RuntimeError("PlatformIO uploader unavailable: " + tool)
     output = Path(env.subst("$BUILD_DIR")) / "radio-diagnostic-full.bin"
     app_offset = env.subst("$ESP32_APP_OFFSET")
     if not app_offset or not env.get("FLASH_EXTRA_IMAGES"):
@@ -20,8 +21,8 @@ def merge_firmware(source, target, env):
         raise RuntimeError("Duplicate flash offsets")
     if not all(Path(path).is_file() for _, path in images):
         raise RuntimeError("Missing flash image")
-    command = [env.subst("$PYTHONEXE"), str(tool), "--chip",
-               env.BoardConfig().get("build.mcu"), "merge_bin",
+    command = ([env.subst("$PYTHONEXE"), tool] if tool.endswith(".py") else [tool])
+    command += ["--chip", env.BoardConfig().get("build.mcu"), "merge-bin",
                "-o", str(output)]
     for offset, path in images:
         print("Flash image:", offset, path)
