@@ -49,9 +49,9 @@
 <label for="rf-rx_bw_khz">{{lang.rf_field_rx_bw_khz}}</label><input id="rf-rx_bw_khz" name="rx_bw_khz" type="number" step="any" required>
 <label for="rf-deviation_khz">{{lang.rf_field_deviation_khz}}</label><input id="rf-deviation_khz" name="deviation_khz" type="number" step="any" required>
 <label for="rf-power_dbm">{{lang.rf_field_power_dbm}}</label><input id="rf-power_dbm" name="power_dbm" type="number" step="1" required>
-<label for="rf-agc2">{{lang.rf_field_agc2}}</label><input id="rf-agc2" name="agc2" type="number" step="1" required>
-<label for="rf-agc1">{{lang.rf_field_agc1}}</label><input id="rf-agc1" name="agc1" type="number" step="1" required>
-<label for="rf-agc0">{{lang.rf_field_agc0}}</label><input id="rf-agc0" name="agc0" type="number" step="1" required>
+<label for="rf-agc2">{{lang.rf_field_agc_two}}</label><input id="rf-agc2" name="agc2" type="number" step="1" required>
+<label for="rf-agc1">{{lang.rf_field_agc_one}}</label><input id="rf-agc1" name="agc1" type="number" step="1" required>
+<label for="rf-agc0">{{lang.rf_field_agc_zero}}</label><input id="rf-agc0" name="agc0" type="number" step="1" required>
 <label for="rf-wait_ms">{{lang.rf_field_wait_ms}}</label><input id="rf-wait_ms" name="wait_ms" type="number" step="1" required>
 <label for="rf-duration_ms">{{lang.rf_field_duration_ms}}</label><input id="rf-duration_ms" name="duration_ms" type="number" step="1" required>
 <label for="rf-quiet_ms">{{lang.rf_field_quiet_ms}}</label><input id="rf-quiet_ms" name="quiet_ms" type="number" step="1" required>
@@ -147,9 +147,9 @@
 <span data-key="rf_field_rx_bw_khz">{{lang.rf_field_rx_bw_khz}}</span>
 <span data-key="rf_field_deviation_khz">{{lang.rf_field_deviation_khz}}</span>
 <span data-key="rf_field_power_dbm">{{lang.rf_field_power_dbm}}</span>
-<span data-key="rf_field_agc2">{{lang.rf_field_agc2}}</span>
-<span data-key="rf_field_agc1">{{lang.rf_field_agc1}}</span>
-<span data-key="rf_field_agc0">{{lang.rf_field_agc0}}</span>
+<span data-key="rf_field_agc_two">{{lang.rf_field_agc_two}}</span>
+<span data-key="rf_field_agc_one">{{lang.rf_field_agc_one}}</span>
+<span data-key="rf_field_agc_zero">{{lang.rf_field_agc_zero}}</span>
 <span data-key="rf_field_wait_ms">{{lang.rf_field_wait_ms}}</span>
 <span data-key="rf_field_duration_ms">{{lang.rf_field_duration_ms}}</span>
 <span data-key="rf_field_quiet_ms">{{lang.rf_field_quiet_ms}}</span>
