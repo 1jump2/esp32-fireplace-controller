@@ -16,7 +16,29 @@ struct RadioConfig {
 };
 
 namespace Rf {
-enum class Error { None, NotReady, InvalidPayload, DriverError };
+enum class Error { None, NotReady, InvalidPayload, DriverError, Busy, Unsupported, NoCapture };
+enum class CaptureStatus { Empty, Armed, Receiving, Complete, Timeout, Overflow, Limit, Failed };
+namespace CaptureLimits {
+constexpr uint32_t maxWaitMs = 30000;
+constexpr uint32_t maxDurationMs = 2000;
+constexpr size_t maxPulses = 4096;
+}
+struct CaptureOptions {
+  uint32_t waitMs = 10000;
+  uint32_t durationMs = 1500;
+  uint32_t quietMs = 80;
+  int16_t thresholdDbm = -65;
+  size_t pulseLimit = CaptureLimits::maxPulses;
+};
+struct CaptureInfo {
+  CaptureStatus status = CaptureStatus::Empty;
+  uint32_t id = 0;
+  RadioConfig radio{};
+  CaptureOptions options{};
+  int16_t peakRssiDbm = -128;
+  size_t count = 0;
+  uint32_t durationUs = 0;
+};
 struct Result {
   Error error;
   CC1101::Status driverStatus;
@@ -24,5 +46,14 @@ struct Result {
 };
 bool begin(const RadioConfig& config);
 bool ready();
+bool busy();
+void tick();
+bool validCaptureOptions(const CaptureOptions& options);
+Result startCapture(const CaptureOptions& options);
+CaptureInfo captureInfo();
+const char* captureStatusName(CaptureStatus status);
+// Only valid for a completed capture, until the next startCapture.
+int32_t capturePulse(size_t index);
+Result replay(uint32_t captureId);
 Result transmit(uint8_t* payload, size_t length);
 }

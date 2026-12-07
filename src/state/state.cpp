@@ -15,6 +15,7 @@ void State::recordTransmission(Command command) {
   state.observed = PowerState::Unknown;
   state.heating = PowerState::Unknown;
 }
+void State::recordRawTransmission() { state = FireplaceState{}; }
 const char* State::name(PowerState value) {
   switch (value) {
     case PowerState::On: return "ON";

@@ -8,6 +8,7 @@
 #include "../../diagnostics/diagnostics.h"
 #include "../mqtt/mqtt.h"
 #include <memory>
+#include <stdlib.h>
 
 namespace {
 std::unique_ptr<WebServer> server;
@@ -123,6 +124,7 @@ void command() {
   Command cmd;
   if (!body.length() || body.length() > 16 || !parseCommand(body.c_str(), cmd) ||
       body != commandName(cmd)) { error(400, "invalid_command"); return; }
+  if (Rf::busy()) { error(409, "radio_busy"); return; }
   const auto result = Controller::execute(cmd);
   Mqtt::publishState();
   if (!result.ok()) {
@@ -131,6 +133,102 @@ void command() {
     return;
   }
   send(200, String("{\"command\":\"") + commandName(cmd) + "\",\"transmitted\":true}");
+}
+bool unsignedField(const String& s, uint32_t& out) {
+  if (!s.length() || s.length() > 10) return false;
+  uint32_t n = 0;
+  for (size_t i = 0; i < s.length(); ++i) {
+    if (s[i] < '0' || s[i] > '9') return false;
+    const uint32_t digit = s[i] - '0';
+    if (n > (UINT32_MAX - digit) / 10) return false;
+    n = n * 10 + digit;
+  }
+  out = n;
+  return true;
+}
+void rfError(Rf::Result result) {
+  switch (result.error) {
+    case Rf::Error::Busy: error(409, "radio_busy"); break;
+    case Rf::Error::NoCapture: error(409, "capture_not_available"); break;
+    case Rf::Error::Unsupported: error(422, "raw_modulation_unsupported"); break;
+    case Rf::Error::InvalidPayload: error(400, "invalid_capture_options"); break;
+    default: error(503, "radio_failure"); break;
+  }
+}
+void captureStart() {
+  if (!authorized()) return;
+  Rf::CaptureOptions options;
+  if (server->args() && server->header("Content-Type") != "application/x-www-form-urlencoded") {
+    error(415, "expected_form"); return;
+  }
+  for (int i = 0; i < server->args(); ++i) {
+    const String key = server->argName(i);
+    const String value = server->arg(i);
+    for (int j = 0; j < i; ++j) if (key == server->argName(j)) {
+      error(400, "invalid_capture_options"); return;
+    }
+    uint32_t number = 0;
+    if (key == "threshold_dbm") {
+      if (value.length() < 2 || value[0] != '-' || !unsignedField(value.substring(1), number) || number > 110) {
+        error(400, "invalid_capture_options"); return;
+      }
+      options.thresholdDbm = -static_cast<int16_t>(number);
+    } else {
+      if (!unsignedField(value, number)) { error(400, "invalid_capture_options"); return; }
+      if (key == "wait_ms") options.waitMs = number;
+      else if (key == "duration_ms") options.durationMs = number;
+      else if (key == "quiet_ms") options.quietMs = number;
+      else if (key == "pulse_limit") options.pulseLimit = number;
+      else { error(400, "invalid_capture_options"); return; }
+    }
+  }
+  const auto result = Rf::startCapture(options);
+  if (!result.ok()) { rfError(result); return; }
+  send(202, String("{\"id\":") + Rf::captureInfo().id + ",\"status\":\"armed\"}");
+}
+void captureGet() {
+  if (!authorized()) return;
+  const auto c = Rf::captureInfo();
+  String json;
+  // At most 8 characters per signed pulse, plus bounded metadata.
+  if (!json.reserve(512 + c.count * 12)) { error(503, "capture_memory"); return; }
+  json = String("{\"id\":") + c.id + ",\"status\":\"" + Rf::captureStatusName(c.status) + "\"";
+  if (c.id) {
+    json += String(",\"frequency_mhz\":") + String(c.radio.freq_mhz, 3)
+      + ",\"modulation\":" + static_cast<unsigned>(c.radio.modulation)
+      + ",\"datarate_kbaud\":" + String(c.radio.datarate_kbaud, 3)
+      + ",\"rx_bw_khz\":" + String(c.radio.rx_bw_khz, 3)
+      + ",\"deviation_khz\":" + String(c.radio.deviation_khz, 3)
+      + ",\"power_dbm\":" + static_cast<int>(c.radio.power_dbm)
+      + ",\"peak_rssi_dbm\":" + c.peakRssiDbm
+      + ",\"wait_ms\":" + c.options.waitMs
+      + ",\"duration_ms\":" + c.options.durationMs
+      + ",\"quiet_ms\":" + c.options.quietMs
+      + ",\"threshold_dbm\":" + c.options.thresholdDbm
+      + ",\"pulse_limit\":" + c.options.pulseLimit;
+  }
+  json += String(",\"count\":") + c.count + ",\"duration_us\":" + c.durationUs + ",\"pulses_us\":[";
+  for (size_t i = 0; i < c.count; ++i) {
+    if (i) json += ',';
+    json += Rf::capturePulse(i);
+  }
+  json += "]}";
+  send(200, json);
+}
+void captureReplay() {
+  if (!authorized()) return;
+  if (server->header("Content-Type") != "text/plain") { error(415, "expected_text_plain"); return; }
+  uint32_t id;
+  if (!unsignedField(server->arg("plain"), id) || !id) { error(400, "invalid_capture_id"); return; }
+  const auto result = Rf::replay(id);
+  if (result.ok() || result.error == Rf::Error::DriverError) {
+    // Raw commands have no decoded appliance semantics, even on failure
+    // after a partial transmission.
+    State::recordRawTransmission();
+    Mqtt::publishState();
+  }
+  if (!result.ok()) { rfError(result); return; }
+  send(200, String("{\"id\":") + id + ",\"transmitted\":true}");
 }
 }
 void Http::begin(const Config& config, const Credentials& credentials) {
@@ -147,6 +245,9 @@ void Http::begin(const Config& config, const Credentials& credentials) {
     if (authorized()) send(200, Diagnostics::snapshot());
   });
   server->on(String(api) + "/commands", HTTP_POST, command);
+  server->on(String(api) + "/rf/capture", HTTP_POST, captureStart);
+  server->on(String(api) + "/rf/capture", HTTP_GET, captureGet);
+  server->on(String(api) + "/rf/transmit", HTTP_POST, captureReplay);
   server->on((String(api) + "/settings").c_str(), HTTP_GET, settingsPage);
   server->on((String(api) + "/settings").c_str(), HTTP_POST, updateSettings);
   server->onNotFound([] { error(404, "not_found"); });

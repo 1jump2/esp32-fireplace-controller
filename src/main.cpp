@@ -81,9 +81,11 @@ void setup() {
 void loop() {
   if (setupActive) { Provisioning::tick(); return; }
   if (!normalOperation) { delay(100); return; }
+  Rf::tick();
   Wifi::tick();
 
   Mqtt::tick();
+  Rf::tick();
 
   Http::tick();
   // Local USB serial diagnostics; no RF transmission is triggered.

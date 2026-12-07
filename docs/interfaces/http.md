@@ -10,3 +10,45 @@ POST /api/v1/commands: Content-Type: text/plain, body exact uppercase command na
 Legacy GET control URLs are removed for safety. The root page uses the authenticated v1 API. No automatic command retries. HTTP server port comes from Config. API responses are JSON; the command request is plain text to avoid adding a JSON parser for a single scalar.
 
 The root HTML document is rendered server-side. No public configuration or device-name API is exposed.
+
+## Raw RF diagnostics (experimental)
+
+Supervised use only, with the appliance safely off and cool before the test.
+Do not use raw replay for unattended heating. No automatic replay, retries or
+persistence. Each new accepted capture replaces the previous capture.
+
+- POST /api/v1/rf/capture: empty request or application/x-www-form-urlencoded
+  options: wait_ms (100–30000, default 10000), duration_ms (20–2000, default
+  1500), quiet_ms (10 to less than duration_ms, default 80), threshold_dbm
+  (-110 to -20, default -65), pulse_limit (2–4096, default 4096).
+  Returns 202 with capture id and armed status. Capture runs in the controller loop.
+- GET /api/v1/rf/capture: returns id, status, active radio configuration,
+  options, peak live RSSI, pulse count, duration_us and pulses_us. Positive
+  durations mean high GDO0 level; negative durations mean low level.
+  Only complete captures expose replayable pulses. Modulation is the CC1101
+  enum value (3 = ASK/OOK). Capture data is volatile and cleared on reboot.
+- POST /api/v1/rf/transmit: Content-Type: text/plain, body the decimal id
+  from a complete capture. Explicitly replays that capture once, at the active
+  configured frequency and power. Returns transmitted=true only if the
+  radio and RMT operations complete; not proof of appliance acknowledgement.
+  Raw transmission invalidates decoded appliance state.
+
+Status values: empty, armed, receiving, complete, timeout, overflow,
+duration_limit, failed. 409 radio_busy while a capture owns the radio;
+409 capture_not_available for stale/non-complete ids; 422 raw_modulation_unsupported;
+400 invalid options/id; 503 hardware or resource failure. Ordinary profile
+commands are rejected while capture is active.
+
+The raw transport currently supports ASK/OOK only, independently of the profile
+name. FSK requires a different representation of carrier presence and is not
+replayed as OOK. Frequency, modulation, data rate, bandwidth and output power
+are inherited from the active profile, not overridden through the network.
+This avoids arbitrary RF transmission settings. The capture uses a 5 ms rolling
+pretrigger edge history, live RSSI qualification, and an RSSI quiet interval.
+The noise margins and threshold may require supervised adjustment. A completed
+capture is not proof that a remote's entire message was received. The duration
+limit and overflow reject incomplete captures rather than replaying them.
+RMT hardware generates microsecond-level replay timing; capture timestamps
+are GPIO interrupts, subject to interrupt latency and CC1101 demodulator
+limitations. Physical waveform fidelity and appliance compatibility are
+unverified. Normal packet configuration is restored on exit.

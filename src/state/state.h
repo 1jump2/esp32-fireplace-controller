@@ -12,5 +12,6 @@ namespace State {
 const FireplaceState& current();
 void recordRequest(Command command);
 void recordTransmission(Command command);
+void recordRawTransmission();
 const char* name(PowerState state);
 }
