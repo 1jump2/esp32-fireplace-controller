@@ -104,7 +104,7 @@ void state() {
   send(200, String("{\"state\":\"") + State::name(s.observed)
     + "\",\"requested\":\"" + State::name(s.requested)
     + "\",\"transmitted\":\"" + State::name(s.transmitted)
-    + "\",\"heating\":\"" + State::name(s.heating) + "\"}");
+    + "\",\"heating\":\"" + State::name(s.heating) + "\",\"radio_ready\":" + (Rf::ready() ? "true" : "false") + "}");
 }
 void capabilities() {
   if (!authorized()) return;

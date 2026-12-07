@@ -47,7 +47,7 @@ const CommandPayload commands[] = {
 const RemoteControlProfile& irangeProfile() {
   static const RemoteControlProfile profile = {
     "irange", "iRange Remote (FSK)",
-    {CC1101::MOD_2FSK, 433.913f, 20.0f, 58.0f, 64, 20.0f, 10, 64, 0xA55A},
+    {CC1101::MOD_2FSK, 433.913f, 20.0f, 58.04f, 64, 20.0f, 10, 64, 0xA55A},
     commands, sizeof(commands) / sizeof(commands[0])
   };
   return profile;

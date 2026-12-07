@@ -17,7 +17,7 @@ const CommandPayload commands[] = {
 const RemoteControlProfile& non_irangeProfile() {
   static const RemoteControlProfile profile = {
     "non_irange", "Non iRange Remote (ASK/OOK)",
-    {CC1101::MOD_ASK_OOK, 433.92f, 3.0f, 58.0f, 64, 20.0f, 10, 64, 0xA55A},
+    {CC1101::MOD_ASK_OOK, 433.92f, 3.0f, 58.04f, 64, 20.0f, 10, 64, 0xA55A},
     commands, sizeof(commands) / sizeof(commands[0])
   };
   return profile;
