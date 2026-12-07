@@ -9,7 +9,7 @@ def merge_firmware(source, target, env):
     tool = env.subst("$UPLOADER")
     if not tool or not Path(tool).is_file():
         raise RuntimeError("PlatformIO uploader unavailable: " + tool)
-    output = Path(env.subst("$BUILD_DIR")) / "radio-diagnostic-full.bin"
+    output = Path(env.subst("$BUILD_DIR")) / ("radio-diagnostic-full.bin" if env.subst("$PIOENV") == "radio_diagnostic" else env.subst("$PIOENV") + "-full.bin")
     app_offset = env.subst("$ESP32_APP_OFFSET")
     if not app_offset or not env.get("FLASH_EXTRA_IMAGES"):
         raise RuntimeError("PlatformIO flash layout unavailable")
