@@ -43,3 +43,6 @@ small { display: block; margin-top: 0.6rem; }
 #rf-config input[type=checkbox] { width: auto; margin: .5rem; }
 #rf-config label { display: block; }
 #rf-config fieldset { min-width: 0; }
+
+#library-slot { font: inherit; padding: .7rem; border: var(--border); border-radius: var(--radius); min-width: 0; max-width: 100%; }
+#library-assign-status:empty { display: none; }

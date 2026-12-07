@@ -32,26 +32,20 @@
 
 </section>
 <section>
-<h2>{{lang.library_title}}</h2>
-<p>{{lang.library_hint}}</p>
-<p id="library-status" role="status" aria-live="polite"></p>
-<div id="library-editor" hidden>
-<p id="library-selected" role="status"></p>
-<div class="rf-actions">
-<button type="button" id="library-save" disabled>{{lang.library_save}}</button>
-<button type="button" id="library-cancel">{{lang.library_cancel}}</button>
-</div>
-</div>
-<div id="library-grid"></div>
-<button type="button" id="library-add" disabled>{{lang.library_add}}</button>
-</section>
-<section>
 <h2>{{lang.rf_title}}</h2>
 <p>{{lang.rf_instructions}}</p>
 <button type="button" id="rf-start" disabled>{{lang.rf_start}}</button>
 <button type="button" id="rf-refresh" disabled>{{lang.rf_refresh}}</button>
 <button type="button" id="rf-replay" disabled>{{lang.rf_replay}}</button>
 <p id="rf-status" role="status" aria-live="polite">{{lang.rf_empty}}</p>
+<div id="library-editor">
+<label for="library-slot">{{lang.library_assign}}</label>
+<div class="rf-actions">
+<select id="library-slot" disabled></select>
+<button type="button" id="library-save" disabled>{{lang.library_save}}</button>
+</div>
+<p id="library-assign-status" role="status" aria-live="polite"></p>
+</div>
 <details><summary>{{lang.library_pulses}}</summary><pre id="rf-details"></pre></details>
 <details>
 <summary>{{lang.rf_config}}</summary>
@@ -82,6 +76,13 @@
 </fieldset>
 </form>
 </details>
+</section>
+<section>
+<h2>{{lang.library_title}}</h2>
+<p>{{lang.library_hint}}</p>
+<p id="library-status" role="status" aria-live="polite"></p>
+<div id="library-grid"></div>
+<button type="button" id="library-add" disabled>{{lang.library_add}}</button>
 </section>
 <section>
 <h2>{{lang.diagnostics}}</h2>
@@ -180,15 +181,10 @@
 <span data-key="library_saved">{{lang.library_saved}}</span>
 <span data-key="library_empty">{{lang.library_empty}}</span>
 <span data-key="library_damaged">{{lang.library_damaged}}</span>
-<span data-key="library_learn">{{lang.library_learn}}</span>
-<span data-key="library_relearn">{{lang.library_relearn}}</span>
 <span data-key="library_save">{{lang.library_save}}</span>
 <span data-key="library_rename">{{lang.library_rename}}</span>
 <span data-key="library_clear">{{lang.library_clear}}</span>
 <span data-key="library_unavailable">{{lang.library_unavailable}}</span>
-<span data-key="library_learning">{{lang.library_learning}}</span>
-<span data-key="library_capture_ready">{{lang.library_capture_ready}}</span>
-<span data-key="library_capture_failed">{{lang.library_capture_failed}}</span>
 <span data-key="library_saved_message">{{lang.library_saved_message}}</span>
 <span data-key="library_name_prompt">{{lang.library_name_prompt}}</span>
 <span data-key="library_clear_confirm">{{lang.library_clear_confirm}}</span>
@@ -196,7 +192,8 @@
 <span data-key="library_replay_confirm">{{lang.library_replay_confirm}}</span>
 <span data-key="library_invalid">{{lang.library_invalid}}</span>
 <span data-key="library_pulses">{{lang.library_pulses}}</span>
-<span data-key="library_cancel">{{lang.library_cancel}}</span>
+<span data-key="library_assign">{{lang.library_assign}}</span>
+<span data-key="library_choose_slot">{{lang.library_choose_slot}}</span>
 </template>
 <script type="module" src="/assets/js/app.js"></script>
 </body>
