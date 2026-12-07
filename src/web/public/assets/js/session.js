@@ -38,14 +38,27 @@ export function createSession(config) {
         session.online = true;
         byId('connection').textContent = translate('connected');
       }
-    }), rf.capturing() ? Math.min(config.pollMs, 500) : config.pollMs);
+    }, true), rf.capturing() ? Math.min(config.pollMs, 500) : config.pollMs);
   }
-  async function run(session, action) {
-    if (current !== session || session.busy) return;
+  async function run(session, action, background = false) {
+    if (current !== session) return;
+    // A user action arriving during a poll waits for that read to finish.
+    // Reserve one action only; never queue repeated command clicks.
+    if (session.busy) {
+      if (background || !session.pollDone || session.pendingAction) return;
+      session.pendingAction = true;
+      try { await session.pollDone; }
+      finally { session.pendingAction = false; }
+      if (current !== session || !session.online || session.busy) return;
+    }
     clearTimeout(session.timer);
     session.busy = true;
-    lock(true);
-    rf.lock(true);
+    let finishPoll;
+    if (background) session.pollDone = new Promise(resolve => { finishPoll = resolve; });
+    else {
+      lock(true);
+      rf.lock(true);
+    }
     try { await action(); }
     catch (error) {
       if (current === session) {
@@ -57,6 +70,8 @@ export function createSession(config) {
         message(errorMessage(error));
       }
     } finally {
+      session.pollDone = undefined;
+      if (finishPoll) finishPoll();
       if (current === session) {
         session.busy = false;
         lock(!session.online || rf.capturing());
@@ -79,7 +94,7 @@ export function createSession(config) {
       if (current !== session) return;
       renderState(state);
       renderCommands(commands, command => run(session, async () => {
-        if (!session.online) return;
+        if (!session.online || rf.capturing()) return;
         try {
           const result = await session.request('/commands', {method: 'POST',
             headers: {'Content-Type': 'text/plain'}, body: command});
