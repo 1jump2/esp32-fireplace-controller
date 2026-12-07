@@ -25,8 +25,8 @@ export function renderCommands(commands, execute) {
     controls.append(button);
   }
 }
-export function lock(value, radioUnavailable = false) {
-  for (const button of byId('controls').querySelectorAll('button')) button.disabled = value || radioUnavailable;
+export function lock(value) {
+  for (const button of byId('controls').querySelectorAll('button')) button.disabled = value;
   byId('diagnostics').disabled = value;
   byId('settings-load').disabled = value;
   for (const button of byId('settings-content').querySelectorAll('button')) button.disabled = value;

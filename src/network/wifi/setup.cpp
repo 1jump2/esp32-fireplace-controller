@@ -31,7 +31,7 @@ void headers() {
   server->sendHeader("Cache-Control", "no-store");
   server->sendHeader("X-Content-Type-Options", "nosniff");
   server->sendHeader("X-Frame-Options", "DENY");
-  server->sendHeader("Content-Security-Policy", "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+  server->sendHeader("Content-Security-Policy", "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
 }
 void reply(int status, const char* key) {
   size_t count;
@@ -101,17 +101,6 @@ bool Provisioning::begin(const Config& config, const Credentials& credentials) {
   server.reset(new WebServer(config.httpPort));
   const char* headersToCollect[] = {"Origin"};
   server->collectHeaders(headersToCollect, 1);
-  server->on("/assets/css/style.css", HTTP_GET, [] {
-    if (!localRequest()) { server->send(403); return; }
-    for (const auto& asset : WebAssets::assets) {
-      if (!strcmp(asset.route, "/assets/css/style.css")) {
-        headers();
-        server->send_P(200, asset.mime, reinterpret_cast<const char*>(asset.data), asset.length);
-        return;
-      }
-    }
-    server->send(404);
-  });
   server->on("/", HTTP_GET, page);
   server->on("/", HTTP_POST, submit);
   server->begin();

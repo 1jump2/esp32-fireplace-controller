@@ -28,7 +28,6 @@
 </section>
 <section>
 <h2>{{lang.controls}}</h2>
-<p id="radio-status" role="status"></p>
 <div id="controls">{{lang.connect_for_commands}}</div>
 
 </section>
@@ -77,8 +76,6 @@
 <span data-key="unknown_field">{{lang.unknown_field}}</span>
 <span data-key="unknown_value">{{lang.unknown_value}}</span>
 <span data-key="unknown_command">{{lang.unknown_command}}</span>
-<span data-key="reconnecting">{{lang.reconnecting}}</span>
-<span data-key="radio_unavailable">{{lang.radio_unavailable}}</span>
 </template>
 <script type="module" src="/assets/js/app.js"></script>
 </body>
