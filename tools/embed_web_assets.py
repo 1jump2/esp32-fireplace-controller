@@ -40,7 +40,7 @@ parts.append("static const Asset assets[] = {\n" + "".join(entries) + "};\n}\n")
 content = "".join(parts)
 if not header.exists() or header.read_text(encoding="utf-8") != content:
     header.write_text(content, encoding="utf-8")
-env.Append(CPPPATH=[str(output)])
+env.Append(CPPPATH=[str(output), str(source.parent)])
 
 # Discover private language catalogues and validate template coverage.
 import re
